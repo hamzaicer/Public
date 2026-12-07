@@ -2,7 +2,8 @@ name: Deploy OYUK to GitHub Pages
 
 on:
   push:
-    branches: [cursor/yeralti-maden-haritasi-254f, main, gh-pages]
+    branches: [main, gh-pages]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -25,11 +26,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:
