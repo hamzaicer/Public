@@ -1418,7 +1418,7 @@ a {
 }
 
 .ug-hud-ore {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.4rem;
   margin-top: 0.45rem;
@@ -1437,6 +1437,155 @@ a {
   margin-top: 0.4rem;
   font-size: 0.85rem;
   color: #e8a090;
+}
+
+.ug-hud-door {
+  margin-top: 0.35rem;
+  font-size: 0.82rem;
+  color: #e8c478;
+  font-family: var(--font-mono);
+}
+
+.ug-hud-tomb {
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  color: #a8c0d8;
+  animation: ug-flicker 2.8s ease-in-out infinite;
+}
+
+.tomb-swatch {
+  background: #8a95a0 !important;
+  box-shadow: 0 0 8px rgba(140, 160, 180, 0.55);
+}
+
+.door-swatch {
+  background: #c4a86a !important;
+}
+
+.inline-swatch {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.35rem;
+}
+
+.tomb-mark {
+  animation: ug-flicker 3.2s ease-in-out infinite;
+}
+
+.surface-ore-panel {
+  margin-top: 1.25rem;
+  padding: 1rem 1.1rem 1.15rem;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(165deg, rgba(42, 34, 24, 0.55), rgba(16, 14, 12, 0.9)),
+    var(--bg-elev);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem 1.1rem;
+}
+
+.surface-ore-panel .panel-head {
+  grid-column: 1 / -1;
+}
+
+.surface-ore-panel .result-block {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 720px) {
+  .surface-ore-panel {
+    grid-template-columns: 1fr;
+  }
+}
+
+.surface-ore-panel .panel-head h2 {
+  margin: 0 0 0.2rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+
+.surface-ore-panel .panel-head p {
+  margin: 0 0 0.85rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.depth-ruler {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.depth-ruler-track {
+  position: relative;
+  width: 4.5rem;
+  height: 12rem;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #3a3228 0%, #1a1410 100%);
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+  padding-left: 0.15rem;
+}
+
+.depth-ruler-mark {
+  position: absolute;
+  left: 0.2rem;
+  transform: translateY(-50%);
+  font-size: 0.62rem;
+  font-family: var(--font-mono);
+  color: var(--muted);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.depth-ruler-dot {
+  position: absolute;
+  right: 0.45rem;
+  left: auto;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  box-shadow: 0 0 6px currentColor;
+  z-index: 2;
+}
+
+.depth-ruler-tomb {
+  background: #a8b4c0 !important;
+  border-radius: 1px;
+  width: 0.7rem;
+  height: 0.4rem;
+}
+
+.surface-ore-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.surface-ore-list li {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+}
+
+.surface-ore-list strong {
+  display: block;
+  font-size: 0.92rem;
+}
+
+.surface-ore-list span {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.surface-ore-list .muted {
+  font-family: var(--font-body);
+  margin-top: 0.15rem;
 }
 
 .ug-load-bar {

@@ -65,10 +65,37 @@ export function describeRoomPosition(x, y, room) {
   }
 }
 
+/** Noktadaki yoğunluk (0–1) — zone merkezine mesafeye göre. */
+export function sampleDensity(x, y, zones) {
+  let best = null
+  for (const z of zones) {
+    const d = distance(x, y, z.x, z.y)
+    if (d > z.radius) continue
+    const t = 1 - d / z.radius
+    const value = z.intensity * t * t
+    if (!best || value > best.value) {
+      best = { ...z, value, distance: d }
+    }
+  }
+  return best
+}
+
 /**
- * Probe a mine level at (x,y): containing room + nearby deposits.
+ * Probe: oda, damar, kapı, mezar, yoğunluk.
  */
-export function probeAt(x, y, levelId, rooms, deposits, radius = 45) {
+export function probeAt(
+  x,
+  y,
+  levelId,
+  rooms,
+  deposits,
+  {
+    portals = [],
+    tombs = [],
+    densityZones = [],
+    radius = 45,
+  } = {},
+) {
   const levelRooms = rooms.filter((r) => r.levelId === levelId)
   const room = levelRooms.find((r) => pointInPolygon(x, y, r.points)) ?? null
 
@@ -78,8 +105,31 @@ export function probeAt(x, y, levelId, rooms, deposits, radius = 45) {
     .filter((d) => d.distance <= radius)
     .sort((a, b) => a.distance - b.distance)
 
+  const nearbyPortals = portals
+    .filter((p) => p.levelId === levelId)
+    .map((p) => ({ ...p, distance: distance(x, y, p.x, p.y) }))
+    .filter((p) => p.distance <= radius)
+    .sort((a, b) => a.distance - b.distance)
+
+  const nearbyTombs = tombs
+    .filter((t) => t.levelId === levelId)
+    .map((t) => ({ ...t, distance: distance(x, y, t.x, t.y) }))
+    .filter((t) => t.distance <= radius * 1.2)
+    .sort((a, b) => a.distance - b.distance)
+
+  const levelZones = densityZones.filter((z) => z.levelId === levelId)
+  const density = sampleDensity(x, y, levelZones)
+
   const inRock = !room
   const roomPosition = room ? describeRoomPosition(x, y, room) : null
+
+  const closeTomb = nearbyTombs[0] && nearbyTombs[0].distance <= 18
+
+  let status = 'rock'
+  if (room && closeTomb) status = 'room-tomb'
+  else if (room && nearby.length) status = 'room-mineral'
+  else if (room) status = 'room-empty'
+  else if (nearby.length) status = 'rock-mineral'
 
   return {
     x,
@@ -88,13 +138,10 @@ export function probeAt(x, y, levelId, rooms, deposits, radius = 45) {
     room,
     roomPosition,
     nearby,
+    nearbyPortals,
+    nearbyTombs,
+    density,
     inRock,
-    status: room
-      ? nearby.length
-        ? 'room-mineral'
-        : 'room-empty'
-      : nearby.length
-        ? 'rock-mineral'
-        : 'rock',
+    status,
   }
 }

@@ -12,6 +12,9 @@ export default function MineMap({
   rooms,
   deposits,
   shafts = [],
+  portals = [],
+  tombs = [],
+  densityZones = [],
   probe,
   onPick,
   highlightedRoomId,
@@ -260,6 +263,81 @@ export default function MineMap({
             />
             <text y="-12" textAnchor="middle" className="deposit-label">
               kuyu
+            </text>
+          </g>
+        ))}
+
+        {densityZones.map((z) => {
+          const meta = mineralMeta[z.type]
+          return (
+            <g key={z.id} opacity="0.55">
+              <circle
+                cx={z.x}
+                cy={z.y}
+                r={z.radius}
+                fill={meta?.color || '#6b5344'}
+                fillOpacity={0.12 + z.intensity * 0.18}
+                stroke={meta?.color || '#6b5344'}
+                strokeOpacity="0.35"
+                strokeWidth="1"
+                strokeDasharray="4 3"
+              />
+              <text
+                x={z.x}
+                y={z.y - z.radius * 0.35}
+                textAnchor="middle"
+                className="deposit-label"
+              >
+                {z.side} yoğun
+              </text>
+            </g>
+          )
+        })}
+
+        {portals.map((p) => (
+          <g key={p.id} transform={`translate(${p.x} ${p.y})`}>
+            <rect
+              x="-5"
+              y="-9"
+              width="10"
+              height="18"
+              rx="1"
+              fill={
+                p.role === 'exit'
+                  ? 'rgba(180,70,50,0.55)'
+                  : 'rgba(196,168,106,0.55)'
+              }
+              stroke="#e8c478"
+              strokeWidth="1.2"
+            />
+            <text y="-12" textAnchor="middle" className="deposit-label">
+              {p.role === 'exit' ? 'çıkış' : 'kapı'}
+            </text>
+          </g>
+        ))}
+
+        {tombs.map((t) => (
+          <g key={t.id} transform={`translate(${t.x} ${t.y})`} className="tomb-mark">
+            <rect
+              x="-7"
+              y="-4"
+              width="14"
+              height="8"
+              rx="1"
+              fill="rgba(120,130,145,0.7)"
+              stroke="#a8b4c0"
+              strokeWidth="1.4"
+            />
+            <line
+              x1="0"
+              y1="-12"
+              x2="0"
+              y2="-4"
+              stroke="#c8d0d8"
+              strokeWidth="2"
+            />
+            <text y="-16" textAnchor="middle" className="deposit-label">
+              mezar
             </text>
           </g>
         ))}

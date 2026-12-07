@@ -4,9 +4,16 @@ import { formatLatLng, mineToLatLng } from '../lib/geo.js'
 
 const STATUS_COPY = {
   'room-mineral': 'Oda içinde — yakında cevher var',
+  'room-tomb': 'Oda içinde — mezar işaretlendi',
   'room-empty': 'Oda içinde — bu noktada kayıtlı damar yok',
   'rock-mineral': 'Kaya kütlesi — yakında cevher izi',
   rock: 'Kaya / boş alan — oda veya damar yok',
+}
+
+const ROLE_TR = {
+  enter: 'Giriş',
+  exit: 'Çıkış',
+  both: 'Giriş / çıkış',
 }
 
 export default function ProbeResult({
@@ -39,6 +46,10 @@ export default function ProbeResult({
   const room = probe.room
   const wgs = mineToLatLng(probe.x, probe.y, geoAnchor)
   const roomPos = probe.roomPosition
+  const metersBelow = Math.abs(Number(depth) || 0)
+  const portals = probe.nearbyPortals || []
+  const tombs = probe.nearbyTombs || []
+  const dens = probe.density
 
   return (
     <aside className={compact ? 'result-panel result-compact' : 'result-panel'}>
@@ -58,6 +69,12 @@ export default function ProbeResult({
         <div>
           <dt>Kat</dt>
           <dd>{levelLabel}</dd>
+        </div>
+        <div>
+          <dt>Yüzeyden</dt>
+          <dd>
+            <code>{metersBelow} m altı</code>
+          </dd>
         </div>
         <div>
           <dt>Google Maps</dt>
@@ -87,36 +104,69 @@ export default function ProbeResult({
                 ? 'Kuyu bağlantısı'
                 : 'Galeri / koridor'}
           </p>
-          {!compact && (
-            <svg
-              className="room-thumb"
-              viewBox={thumbViewBox(room.points)}
-              aria-hidden="true"
-            >
-              <path
-                d={room.points
-                  .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`)
-                  .join(' ')
-                  .concat(' Z')}
-                fill="rgba(240, 180, 41, 0.25)"
-                stroke="#f0b429"
-                strokeWidth="2"
-              />
-              <circle
-                cx={probe.x}
-                cy={probe.y}
-                r="4"
-                fill="#f3ebe0"
-                stroke="#f0b429"
-                strokeWidth="2"
-              />
-            </svg>
-          )}
         </div>
       ) : (
         <div className="result-block">
           <h3>Oda / galeri</h3>
           <p>Bu koordinat bilinen bir odanın dışında.</p>
+        </div>
+      )}
+
+      {dens && (
+        <div className="result-block">
+          <h3>Toprak / cevher yoğunluğu</h3>
+          <p className="result-room-kind">
+            <span
+              className="swatch inline-swatch"
+              style={{ background: mineralMeta[dens.type]?.color || '#6b5344' }}
+            />
+            {dens.label} · <strong>{dens.side}</strong> taraf ·{' '}
+            {(dens.value * 100).toFixed(0)}%
+          </p>
+        </div>
+      )}
+
+      {portals.length > 0 && (
+        <div className="result-block">
+          <h3>Kapı / giriş-çıkış</h3>
+          <ul className="deposit-list">
+            {portals.map((p) => (
+              <li key={p.id}>
+                <span className="swatch door-swatch" aria-hidden="true" />
+                <div>
+                  <strong>
+                    {ROLE_TR[p.role] || 'Kapı'} — {p.name}
+                  </strong>
+                  <span>
+                    X {formatCoord(p.x)}, Y {formatCoord(p.y)} ·{' '}
+                    {p.distance.toFixed(1)} m · {p.facing}
+                  </span>
+                  {!compact && <span className="muted">{p.note}</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {tombs.length > 0 && (
+        <div className="result-block">
+          <h3>Mezar</h3>
+          <ul className="deposit-list">
+            {tombs.map((t) => (
+              <li key={t.id}>
+                <span className="swatch tomb-swatch" aria-hidden="true" />
+                <div>
+                  <strong>{t.name}</strong>
+                  <span>
+                    X {formatCoord(t.x)}, Y {formatCoord(t.y)} ·{' '}
+                    {t.distance.toFixed(1)} m
+                  </span>
+                  {!compact && <span className="muted">{t.note}</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -141,7 +191,8 @@ export default function ProbeResult({
                       {compact ? '' : ` — ${dep.label}`}
                     </strong>
                     <span>
-                      {dep.grade} {dep.unit} · {dep.distance.toFixed(1)} m
+                      {dep.grade} {dep.unit} · {dep.distance.toFixed(1)} m ·
+                      yüzeyin {metersBelow} m altı
                     </span>
                     {!compact && <span className="muted">{dep.note}</span>}
                   </div>
@@ -153,14 +204,4 @@ export default function ProbeResult({
       </div>
     </aside>
   )
-}
-
-function thumbViewBox(points) {
-  const xs = points.map((p) => p[0])
-  const ys = points.map((p) => p[1])
-  const minX = Math.min(...xs) - 8
-  const maxX = Math.max(...xs) + 8
-  const minY = Math.min(...ys) - 8
-  const maxY = Math.max(...ys) + 8
-  return `${minX} ${minY} ${maxX - minX} ${maxY - minY}`
 }

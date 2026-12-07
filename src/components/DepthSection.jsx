@@ -10,6 +10,8 @@ export default function DepthSection({
   rooms,
   deposits,
   shafts,
+  tombs = [],
+  portals = [],
   levelId,
   x,
   depth,
@@ -69,9 +71,28 @@ export default function DepthSection({
           ...d,
           z: lvl?.depth ?? 0,
           color: mineralMeta[d.type]?.color || '#ccc',
+          metersBelow: Math.abs(lvl?.depth ?? 0),
         }
       }),
     [deposits, levels],
+  )
+
+  const sectionTombs = useMemo(
+    () =>
+      tombs.map((t) => {
+        const lvl = levels.find((l) => l.id === t.levelId)
+        return { ...t, z: lvl?.depth ?? 0 }
+      }),
+    [tombs, levels],
+  )
+
+  const sectionPortals = useMemo(
+    () =>
+      portals.map((p) => {
+        const lvl = levels.find((l) => l.id === p.levelId)
+        return { ...p, z: lvl?.depth ?? 0 }
+      }),
+    [portals, levels],
   )
 
   const depthTicks = []
@@ -284,16 +305,59 @@ export default function DepthSection({
           </g>
         ))}
 
-        {sectionDeposits.map((d) => (
-          <circle
-            key={d.id}
-            cx={sx(d.x)}
-            cy={sy(d.z)}
-            r="3.2"
-            fill={d.color}
-            stroke="#1a1612"
-            strokeWidth="0.8"
-          />
+        {sectionDeposits.map((d, i) => (
+          <g key={d.id}>
+            <circle
+              cx={sx(d.x)}
+              cy={sy(d.z)}
+              r="3.2"
+              fill={d.color}
+              stroke="#1a1612"
+              strokeWidth="0.8"
+            />
+            <text
+              x={sx(d.x) + 7}
+              y={sy(d.z) + (i % 2 === 0 ? -5 : 12)}
+              className="depth-label"
+            >
+              {mineralMeta[d.type]?.short} −{d.metersBelow} m
+            </text>
+          </g>
+        ))}
+
+        {sectionTombs.map((t) => (
+          <g key={t.id} transform={`translate(${sx(t.x)} ${sy(t.z)})`}>
+            <rect
+              x="-4"
+              y="-2.5"
+              width="8"
+              height="5"
+              fill="rgba(140,150,165,0.85)"
+              stroke="#c8d0d8"
+              strokeWidth="0.8"
+            />
+            <text y="-6" textAnchor="middle" className="depth-label">
+              mezar
+            </text>
+          </g>
+        ))}
+
+        {sectionPortals.map((p) => (
+          <g key={p.id} transform={`translate(${sx(p.x)} ${sy(p.z)})`}>
+            <rect
+              x="-3"
+              y="-5"
+              width="6"
+              height="10"
+              fill={
+                p.role === 'exit'
+                  ? 'rgba(180,70,50,0.7)'
+                  : 'rgba(196,168,106,0.7)'
+              }
+              stroke="#e8c478"
+              strokeWidth="0.7"
+            />
+          </g>
         ))}
 
         {/* live / probe marker */}
@@ -301,7 +365,7 @@ export default function DepthSection({
           <circle r="7" fill="none" stroke="#f0b429" strokeWidth="1.5" />
           <circle r="2.5" fill="#f3ebe0" />
           <text y="16" textAnchor="middle" className="depth-label">
-            X {x.toFixed(0)} · {markerZ === 0 ? '0' : `−${Math.abs(markerZ)}`} m
+            X {x.toFixed(0)} · yüzeyin {Math.abs(markerZ)} m altı
           </text>
         </g>
 

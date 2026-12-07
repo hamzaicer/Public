@@ -269,8 +269,168 @@ export const shafts = [
   },
 ]
 
+/**
+ * Kapı / giriş-çıkış noktaları (yerel grid metre).
+ * label + coords 3D HUD ve planda gösterilir.
+ */
+export const portals = [
+  {
+    id: 'p-surface',
+    levelId: 'l0',
+    name: 'Yüzey girişi',
+    role: 'enter',
+    x: 35,
+    y: 130,
+    facing: 'güney',
+    note: 'Buradan yeraltına inilir',
+  },
+  {
+    id: 'p-ana-bati',
+    levelId: 'l10',
+    name: 'Ana galeri batı kapısı',
+    role: 'both',
+    x: 45,
+    y: 130,
+    facing: 'doğu',
+    note: 'Kuyudan galeriye geçiş',
+  },
+  {
+    id: 'p-ana-dogu',
+    levelId: 'l10',
+    name: 'Ana galeri doğu kapısı',
+    role: 'both',
+    x: 205,
+    y: 130,
+    facing: 'doğu',
+    note: 'Doğu salonuna çıkış',
+  },
+  {
+    id: 'p-depo',
+    levelId: 'l10',
+    name: 'Malzeme odası kapısı',
+    role: 'enter',
+    x: 100,
+    y: 152,
+    facing: 'güney',
+    note: 'Galeri → depo',
+  },
+  {
+    id: 'p-dogu-25',
+    levelId: 'l25',
+    name: 'Doğu salonu girişi',
+    role: 'enter',
+    x: 220,
+    y: 140,
+    facing: 'doğu',
+    note: 'Altın yoğunluğu bu kapının doğusunda',
+  },
+  {
+    id: 'p-altin-50',
+    levelId: 'l50',
+    name: 'Üretim odası girişi',
+    role: 'enter',
+    x: 120,
+    y: 130,
+    facing: 'kuzey',
+    note: 'Zengin damar oda kuzeyinde',
+  },
+  {
+    id: 'p-exit-50',
+    levelId: 'l50',
+    name: 'Tahliye çıkışı',
+    role: 'exit',
+    x: 40,
+    y: 130,
+    facing: 'batı',
+    note: 'Kuyuya dönüş',
+  },
+]
+
+/** Mezar / özel işaretler — 3D’de kendini belli eder. */
+export const tombs = [
+  {
+    id: 't1',
+    levelId: 'l25',
+    name: 'Eski ocak mezarı',
+    x: 310,
+    y: 150,
+    note: 'Doğu salonu güneydoğu — taş sanduka',
+  },
+  {
+    id: 't2',
+    levelId: 'l50',
+    name: 'Kuyu dibindeki mezar',
+    x: 55,
+    y: 145,
+    note: '−50 m kuyu yanı — dikkat, dar geçit',
+  },
+]
+
+/**
+ * Toprak / cevher yoğunluk alanları.
+ * Altın varsa o tarafta intensity yüksek → 3D’de o duvar daha “yoğun”.
+ */
+export const densityZones = [
+  {
+    id: 'z-au-25',
+    levelId: 'l25',
+    type: 'gold',
+    x: 300,
+    y: 110,
+    radius: 55,
+    intensity: 0.85,
+    side: 'doğu',
+    label: 'Altın yoğunluğu (doğu)',
+  },
+  {
+    id: 'z-ag-10',
+    levelId: 'l10',
+    type: 'silver',
+    x: 100,
+    y: 185,
+    radius: 35,
+    intensity: 0.7,
+    side: 'güney',
+    label: 'Gümüş yoğunluğu (depo)',
+  },
+  {
+    id: 'z-au-50',
+    levelId: 'l50',
+    type: 'gold',
+    x: 160,
+    y: 80,
+    radius: 50,
+    intensity: 0.95,
+    side: 'kuzey',
+    label: 'Zengin altın yoğunluğu',
+  },
+  {
+    id: 'z-ag-50',
+    levelId: 'l50',
+    type: 'silver',
+    x: 340,
+    y: 115,
+    radius: 40,
+    intensity: 0.75,
+    side: 'doğu',
+    label: 'Gümüş kolu yoğunluğu',
+  },
+  {
+    id: 'z-soil-40',
+    levelId: 'l40',
+    type: 'soil',
+    x: 100,
+    y: 80,
+    radius: 45,
+    intensity: 0.6,
+    side: 'batı',
+    label: 'Sıkı toprak / şist',
+  },
+]
+
 export const mineralMeta = {
   gold: { label: 'Altın', color: '#e2b13c', short: 'Au' },
   silver: { label: 'Gümüş', color: '#c9d2db', short: 'Ag' },
   copper: { label: 'Bakır', color: '#c67a3a', short: 'Cu' },
+  soil: { label: 'Toprak yoğunluğu', color: '#6b5344', short: 'Tr' },
 }

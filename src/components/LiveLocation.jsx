@@ -12,10 +12,12 @@ import { formatCoord } from '../lib/geometry.js'
 
 const PRESETS = [
   { label: 'Kuyu ağzı', x: 35, y: 130, levelId: 'l0' },
-  { label: 'Ana galeri', x: 150, y: 130, levelId: 'l10' },
-  { label: 'Malzeme', x: 100, y: 180, levelId: 'l10' },
-  { label: 'Doğu salon', x: 260, y: 120, levelId: 'l25' },
+  { label: 'Ana galeri kapı', x: 45, y: 130, levelId: 'l10' },
+  { label: 'Malzeme / Ag', x: 100, y: 180, levelId: 'l10' },
+  { label: 'Doğu Au yoğun', x: 300, y: 110, levelId: 'l25' },
+  { label: 'Mezar −25', x: 310, y: 150, levelId: 'l25' },
   { label: 'Altın −50', x: 160, y: 90, levelId: 'l50' },
+  { label: 'Mezar −50', x: 55, y: 145, levelId: 'l50' },
 ]
 
 export default function LiveLocation({

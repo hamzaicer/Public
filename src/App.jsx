@@ -15,10 +15,18 @@ import LiveLocation from './components/LiveLocation.jsx'
 import SiteSettings from './components/SiteSettings.jsx'
 import MineEditor from './components/MineEditor.jsx'
 import DepthSection from './components/DepthSection.jsx'
+import SurfaceOrePanel from './components/SurfaceOrePanel.jsx'
 import AlertBanner from './components/AlertBanner.jsx'
 
 const UndergroundView = lazy(() => import('./components/UndergroundView.jsx'))
-import { levels, mineMeta, mineralMeta } from './data/mine.js'
+import {
+  densityZones,
+  levels,
+  mineMeta,
+  mineralMeta,
+  portals,
+  tombs,
+} from './data/mine.js'
 import { geoAnchor as defaultAnchor } from './data/geo.js'
 import { probeAt } from './lib/geometry.js'
 import {
@@ -44,6 +52,7 @@ const TABS = [
 export default function App() {
   const workspaceRef = useRef(null)
   const prevRoomId = useRef(null)
+  const prevNearTomb = useRef(false)
   const [entered, setEntered] = useState(false)
   const [tab, setTab] = useState('plan')
   const [levelId, setLevelId] = useState(levels[1].id)
@@ -73,6 +82,18 @@ export default function App() {
   const levelDeposits = useMemo(
     () => deposits.filter((d) => d.levelId === levelId),
     [deposits, levelId],
+  )
+  const levelPortals = useMemo(
+    () => portals.filter((p) => p.levelId === levelId),
+    [levelId],
+  )
+  const levelTombs = useMemo(
+    () => tombs.filter((t) => t.levelId === levelId),
+    [levelId],
+  )
+  const levelDensity = useMemo(
+    () => densityZones.filter((z) => z.levelId === levelId),
+    [levelId],
   )
   const level = levels.find((l) => l.id === levelId)
   const levelLabel = level?.label ?? levelId
@@ -151,8 +172,18 @@ export default function App() {
 
   function runProbe(px = x, py = y, lid = levelId) {
     if (!Number.isFinite(px) || !Number.isFinite(py)) return
-    const result = probeAt(px, py, lid, rooms, deposits)
+    const result = probeAt(px, py, lid, rooms, deposits, {
+      portals,
+      tombs,
+      densityZones,
+    })
     checkRoomAlert(result)
+    const nearTomb = (result.nearbyTombs?.[0]?.distance ?? 999) < 25
+    if (nearTomb && !prevNearTomb.current) {
+      const t = result.nearbyTombs[0]
+      pushAlert('enter', `Mezar yakında: ${t.name}`)
+    }
+    prevNearTomb.current = nearTomb
     startTransition(() => setProbe(result))
   }
 
@@ -355,6 +386,9 @@ export default function App() {
                   rooms={levelRooms}
                   deposits={levelDeposits}
                   shafts={shafts}
+                  portals={levelPortals}
+                  tombs={levelTombs}
+                  densityZones={levelDensity}
                   probe={probe}
                   onPick={handleMapClick}
                   highlightedRoomId={probe?.room?.id}
@@ -397,16 +431,21 @@ export default function App() {
             )}
 
             {tab === 'kesit' && (
-              <DepthSection
-                levels={levels}
-                rooms={rooms}
-                deposits={deposits}
-                shafts={shafts}
-                levelId={levelId}
-                x={x}
-                depth={depth}
-                onSelectLevel={handleLevelChange}
-              />
+              <>
+                <DepthSection
+                  levels={levels}
+                  rooms={rooms}
+                  deposits={deposits}
+                  shafts={shafts}
+                  tombs={tombs}
+                  portals={portals}
+                  levelId={levelId}
+                  x={x}
+                  depth={depth}
+                  onSelectLevel={handleLevelChange}
+                />
+                <SurfaceOrePanel deposits={deposits} tombs={tombs} />
+              </>
             )}
 
             {tab === 'konum' && (
