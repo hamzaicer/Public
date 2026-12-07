@@ -14,6 +14,8 @@ export default function MineMap({
   probe,
   onPick,
   highlightedRoomId,
+  trail = [],
+  live = false,
 }) {
   const svgRef = useRef(null)
   const patternId = useId().replace(/:/g, '')
@@ -32,6 +34,13 @@ export default function MineMap({
       })),
     [rooms],
   )
+
+  const trailPath = useMemo(() => {
+    if (!trail.length) return ''
+    return trail
+      .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.y}`)
+      .join(' ')
+  }, [trail])
 
   function clientToMine(event) {
     const svg = svgRef.current
@@ -97,7 +106,6 @@ export default function MineMap({
           rx="4"
         />
 
-        {/* grid ticks */}
         {Array.from({ length: Math.floor(width / 40) + 1 }, (_, i) => {
           const x = minX + i * 40
           return (
@@ -175,6 +183,18 @@ export default function MineMap({
           </text>
         ))}
 
+        {trailPath && (
+          <path
+            d={trailPath}
+            fill="none"
+            stroke="rgba(240, 180, 41, 0.55)"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="walk-trail"
+          />
+        )}
+
         {deposits.map((dep) => {
           const meta = mineralMeta[dep.type]
           const near =
@@ -204,16 +224,28 @@ export default function MineMap({
         })}
 
         {probe && (
-          <g className="probe-marker" transform={`translate(${probe.x} ${probe.y})`}>
+          <g
+            className={live ? 'probe-marker probe-live' : 'probe-marker'}
+            transform={`translate(${probe.x} ${probe.y})`}
+          >
+            {live && <circle r="18" className="live-halo" />}
             <circle r="14" className="probe-ring" />
             <Crosshair />
-            <text y="24" textAnchor="middle" className="probe-coord">
+            <text y="26" textAnchor="middle" className="probe-coord">
               {probe.x.toFixed(0)}, {probe.y.toFixed(0)}
             </text>
+            {probe.roomPosition && (
+              <text y="38" textAnchor="middle" className="probe-room-tag">
+                {probe.roomPosition.sector}
+              </text>
+            )}
           </g>
         )}
       </svg>
-      <p className="map-hint">Haritada bir noktaya tıklayarak konum seçin</p>
+      <p className="map-hint">
+        Haritada tıklayın veya canlı konumla yürüyün — iz ve oda tarafı
+        güncellenir
+      </p>
     </div>
   )
 }

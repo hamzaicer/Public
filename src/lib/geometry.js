@@ -34,6 +34,37 @@ export function formatCoord(n) {
   return n.toFixed(1)
 }
 
+/** Oda sınır kutusuna göre yön + merkeze mesafe. */
+export function describeRoomPosition(x, y, room) {
+  if (!room) return null
+  const c = centroid(room.points)
+  const xs = room.points.map((p) => p[0])
+  const ys = room.points.map((p) => p[1])
+  const minX = Math.min(...xs)
+  const maxX = Math.max(...xs)
+  const minY = Math.min(...ys)
+  const maxY = Math.max(...ys)
+  const spanX = Math.max(maxX - minX, 1e-6)
+  const spanY = Math.max(maxY - minY, 1e-6)
+  const rx = (x - minX) / spanX
+  const ry = (y - minY) / spanY
+
+  const ew = rx < 0.33 ? 'batı' : rx > 0.66 ? 'doğu' : ''
+  const ns = ry < 0.33 ? 'güney' : ry > 0.66 ? 'kuzey' : ''
+  let sector = 'orta'
+  if (ns && ew) sector = `${ns}${ew}`
+  else if (ns) sector = ns
+  else if (ew) sector = ew
+
+  return {
+    sector,
+    label: `${room.name} · ${sector} taraf`,
+    distToCenter: distance(x, y, c.x, c.y),
+    center: c,
+    local: { rx, ry },
+  }
+}
+
 /**
  * Probe a mine level at (x,y): containing room + nearby deposits.
  */
@@ -48,12 +79,14 @@ export function probeAt(x, y, levelId, rooms, deposits, radius = 45) {
     .sort((a, b) => a.distance - b.distance)
 
   const inRock = !room
+  const roomPosition = room ? describeRoomPosition(x, y, room) : null
 
   return {
     x,
     y,
     levelId,
     room,
+    roomPosition,
     nearby,
     inRock,
     status: room
