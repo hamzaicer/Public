@@ -1,4 +1,12 @@
-import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  lazy,
+  startTransition,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import Hero from './components/Hero.jsx'
 import MineMap from './components/MineMap.jsx'
 import CoordinatePanel from './components/CoordinatePanel.jsx'
@@ -7,8 +15,9 @@ import LiveLocation from './components/LiveLocation.jsx'
 import SiteSettings from './components/SiteSettings.jsx'
 import MineEditor from './components/MineEditor.jsx'
 import DepthSection from './components/DepthSection.jsx'
-import UndergroundView from './components/UndergroundView.jsx'
 import AlertBanner from './components/AlertBanner.jsx'
+
+const UndergroundView = lazy(() => import('./components/UndergroundView.jsx'))
 import { levels, mineMeta, mineralMeta } from './data/mine.js'
 import { geoAnchor as defaultAnchor } from './data/geo.js'
 import { probeAt } from './lib/geometry.js'
@@ -290,11 +299,17 @@ export default function App() {
             )}
 
             {tab === 'yeralti' && (
-              <UndergroundView
-                probe={probe}
-                depth={depth}
-                levelLabel={levelLabel}
-              />
+              <Suspense
+                fallback={
+                  <div className="ug-placeholder">3D galeri yükleniyor…</div>
+                }
+              >
+                <UndergroundView
+                  probe={probe}
+                  depth={depth}
+                  levelLabel={levelLabel}
+                />
+              </Suspense>
             )}
 
             {tab === 'kesit' && (

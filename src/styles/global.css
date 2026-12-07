@@ -1113,12 +1113,27 @@ a {
 .ug-scene {
   position: relative;
   margin-top: 0.85rem;
-  min-height: clamp(240px, 42vw, 380px);
+  min-height: clamp(260px, 46vw, 420px);
   overflow: hidden;
   border: 1px solid var(--line);
   background: #070605;
-  perspective: 900px;
   isolation: isolate;
+}
+
+.ug-scene-3d {
+  touch-action: none;
+}
+
+.ug-canvas-host {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.ug-canvas-host canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .ug-sky-rock {

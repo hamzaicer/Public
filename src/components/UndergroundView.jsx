@@ -1,17 +1,294 @@
+import { useEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { mineralMeta } from '../data/mine.js'
 import { formatCoord } from '../lib/geometry.js'
 
 /**
- * Koordinat / probe değişince yüklenen yeraltı birinci şahıs görünümü.
- * Gerçek foto API değil; derinlik, oda tipi ve cevhere göre üretilmiş galeri.
+ * Koordinata bağlı 3D yeraltı galerisi (Three.js).
  */
 export default function UndergroundView({ probe, depth = 0, levelLabel }) {
+  const mountRef = useRef(null)
+
+  const kind = useMemo(() => {
+    if (!probe) return 'empty'
+    if (probe.inRock || !probe.room) return 'rock'
+    return probe.room.kind || 'gallery'
+  }, [probe])
+
+  const sector = probe?.roomPosition?.sector || 'orta'
+  const nearbyTypes = useMemo(
+    () => new Set((probe?.nearby || []).map((d) => d.type)),
+    [probe],
+  )
+
+  useEffect(() => {
+    const mount = mountRef.current
+    if (!mount || !probe) return undefined
+
+    const width = mount.clientWidth || 640
+    const height = Math.max(mount.clientHeight || 320, 280)
+
+    const scene = new THREE.Scene()
+    const absDepth = Math.min(Math.abs(Number(depth) || 0) / 50, 1)
+    scene.background = new THREE.Color().setHSL(0.08, 0.15, 0.04 - absDepth * 0.015)
+    scene.fog = new THREE.Fog(scene.background.getHex(), 6, 22 - absDepth * 4)
+
+    const camera = new THREE.PerspectiveCamera(70, width / height, 0.1, 120)
+    const renderer = new THREE.WebGLRenderer({ antialias: true })
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setSize(width, height, false)
+    renderer.outputColorSpace = THREE.SRGBColorSpace
+    renderer.domElement.style.cursor = 'grab'
+    renderer.domElement.addEventListener('pointerdown', () => {
+      renderer.domElement.style.cursor = 'grabbing'
+    })
+    renderer.domElement.addEventListener('pointerup', () => {
+      renderer.domElement.style.cursor = 'grab'
+    })
+    mount.appendChild(renderer.domElement)
+
+    const controls = new OrbitControls(camera, renderer.domElement)
+    controls.enableDamping = true
+    controls.dampingFactor = 0.07
+    controls.enablePan = false
+
+    const hemi = new THREE.HemisphereLight(0x6a5a48, 0x1a120c, 0.55)
+    scene.add(hemi)
+    const ambient = new THREE.AmbientLight(0x4a4034, 0.45)
+    scene.add(ambient)
+
+    const lamp = new THREE.PointLight(0xffc45a, 3.2 - absDepth * 1.1, 32, 1.6)
+    scene.add(lamp)
+    const fill = new THREE.PointLight(0x9ab0c0, 0.55, 18)
+    scene.add(fill)
+
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: 0x3a3228,
+      roughness: 0.9,
+      metalness: 0.05,
+      flatShading: true,
+    })
+    const darkRock = new THREE.MeshStandardMaterial({
+      color: 0x241e18,
+      roughness: 0.95,
+      metalness: 0.05,
+      flatShading: true,
+    })
+
+    const root = new THREE.Group()
+    scene.add(root)
+
+    function box(w, h, d, x, y, z, mat = rockMat) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat)
+      mesh.position.set(x, y, z)
+      root.add(mesh)
+      return mesh
+    }
+
+    function placeCameraInside(lookZ = -4) {
+      const yaw =
+        sector.includes('doğu') ? 0.25 : sector.includes('batı') ? -0.25 : 0
+      camera.position.set(Math.sin(yaw) * 0.4, 1.55, 2.8)
+      controls.target.set(Math.sin(yaw) * 0.2, 1.45, lookZ)
+      controls.minDistance = 0.5
+      controls.maxDistance = 5.5
+      controls.maxPolarAngle = Math.PI * 0.58
+      controls.minPolarAngle = Math.PI * 0.35
+      controls.update()
+      lamp.position.set(0, 2.3, 1.2)
+      fill.position.set(-1.8, 1.4, 0.5)
+    }
+
+    if (kind === 'gallery') {
+      const shellMat = rockMat.clone()
+      shellMat.side = THREE.BackSide
+      const shell = new THREE.Mesh(
+        new THREE.BoxGeometry(5.2, 3.0, 18),
+        shellMat,
+      )
+      shell.position.set(0, 1.5, -5)
+      root.add(shell)
+      for (let i = 0; i < 5; i += 1) {
+        const z = 1.2 - i * 3.0
+        box(5.0, 0.14, 0.18, 0, 2.85, z, darkRock)
+        box(0.18, 2.8, 0.18, -2.4, 1.45, z, darkRock)
+        box(0.18, 2.8, 0.18, 2.4, 1.45, z, darkRock)
+      }
+      camera.position.set(0, 1.5, 2.4)
+      controls.target.set(0, 1.45, -4)
+      controls.minDistance = 0.4
+      controls.maxDistance = 4
+      controls.minAzimuthAngle = -0.55
+      controls.maxAzimuthAngle = 0.55
+      controls.maxPolarAngle = Math.PI * 0.58
+      controls.minPolarAngle = Math.PI * 0.38
+      controls.update()
+      lamp.position.set(0, 2.2, 0.5)
+      fill.position.set(-1.2, 1.3, -1)
+    } else if (kind === 'chamber') {
+      // Room around origin; camera INSIDE
+      box(10, 0.35, 10, 0, 0, 0)
+      box(10, 0.35, 10, 0, 3.8, 0, darkRock)
+      box(0.4, 3.8, 10, -5, 1.9, 0)
+      box(0.4, 3.8, 10, 5, 1.9, 0)
+      box(10, 3.8, 0.4, 0, 1.9, -5)
+      box(10, 3.8, 0.4, 0, 1.9, 5, darkRock)
+      camera.position.set(0, 1.7, 2.8)
+      controls.target.set(0, 1.6, -1.2)
+      controls.minDistance = 0.6
+      controls.maxDistance = 4.2
+      controls.minAzimuthAngle = -0.9
+      controls.maxAzimuthAngle = 0.9
+      controls.maxPolarAngle = Math.PI * 0.6
+      controls.minPolarAngle = Math.PI * 0.32
+      controls.update()
+      lamp.position.set(0, 3.1, 0)
+      lamp.intensity = 4.2 - absDepth * 1.2
+      fill.position.set(2, 1.5, 2)
+    } else if (kind === 'shaft') {
+      const well = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.5, 1.7, 14, 22, 1, true),
+        new THREE.MeshStandardMaterial({
+          color: 0x333c42,
+          roughness: 0.85,
+          metalness: 0.15,
+          side: THREE.BackSide,
+          flatShading: true,
+        }),
+      )
+      well.position.set(0, -3.5, 0)
+      root.add(well)
+      box(4.5, 0.3, 4.5, 0, 0, 0, darkRock)
+      const hole = new THREE.Mesh(
+        new THREE.CircleGeometry(1.4, 28),
+        new THREE.MeshBasicMaterial({ color: 0x020304 }),
+      )
+      hole.rotation.x = -Math.PI / 2
+      hole.position.y = 0.16
+      root.add(hole)
+      camera.position.set(0, 2.6, 3.4)
+      controls.target.set(0, -1.5, 0)
+      controls.minDistance = 1.5
+      controls.maxDistance = 7
+      controls.update()
+      lamp.position.set(0, 1.2, 0)
+      lamp.intensity = 2.8
+    } else {
+      box(9, 5.5, 1, 0, 2.4, -2.2)
+      for (let i = 0; i < 10; i += 1) {
+        const slab = box(
+          1.1 + (i % 3) * 0.3,
+          0.7 + (i % 2) * 0.4,
+          0.45,
+          -3.6 + i * 0.85,
+          0.7 + (i % 4) * 0.9,
+          -1.6,
+          darkRock,
+        )
+        slab.rotation.z = ((i % 5) - 2) * 0.08
+      }
+      camera.position.set(0, 1.7, 4.2)
+      controls.target.set(0, 1.6, -1.5)
+      controls.minDistance = 2
+      controls.maxDistance = 7
+      controls.update()
+      lamp.position.set(0, 2.4, 1)
+      lamp.intensity = 2.4
+      fill.position.set(-2, 1.5, 2)
+    }
+
+    function addVein(color, x, y, z, rotZ) {
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        emissive: new THREE.Color(color),
+        emissiveIntensity: 1.1,
+        roughness: 0.3,
+        metalness: 0.55,
+      })
+      const vein = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 0.22), mat)
+      vein.position.set(x, y, z)
+      vein.rotation.z = rotZ
+      root.add(vein)
+      const glow = new THREE.PointLight(color, 1.1, 7)
+      glow.position.set(x, y, z)
+      root.add(glow)
+    }
+
+    if (nearbyTypes.has('gold')) addVein(0xe2b13c, -1.4, 1.85, -2.2, -0.35)
+    if (nearbyTypes.has('silver')) addVein(0xc9d2db, 1.3, 1.5, -1.6, 0.28)
+    if (nearbyTypes.has('copper')) addVein(0xc67a3a, 0.1, 2.05, -2.8, -0.12)
+
+    const dustGeo = new THREE.BufferGeometry()
+    const dustCount = 90
+    const positions = new Float32Array(dustCount * 3)
+    for (let i = 0; i < dustCount; i += 1) {
+      positions[i * 3] = (Math.random() - 0.5) * 7
+      positions[i * 3 + 1] = 0.3 + Math.random() * 2.8
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 10
+    }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    const dust = new THREE.Points(
+      dustGeo,
+      new THREE.PointsMaterial({
+        color: 0xd2c4a8,
+        size: 0.045,
+        transparent: true,
+        opacity: 0.4,
+      }),
+    )
+    scene.add(dust)
+
+    let raf = 0
+    const t0 = performance.now()
+
+    function onResize() {
+      const w = mount.clientWidth || width
+      const h = Math.max(mount.clientHeight || height, 280)
+      camera.aspect = w / h
+      camera.updateProjectionMatrix()
+      renderer.setSize(w, h, false)
+    }
+    const ro = new ResizeObserver(onResize)
+    ro.observe(mount)
+    onResize()
+
+    function animate(now) {
+      raf = requestAnimationFrame(animate)
+      const t = (now - t0) / 1000
+      const base =
+        kind === 'chamber' ? 4.0 - absDepth * 1.1 : 3.0 - absDepth * 0.9
+      lamp.intensity = base * (0.93 + Math.sin(t * 2.8) * 0.07)
+      dust.rotation.y = t * 0.025
+      controls.update()
+      renderer.render(scene, camera)
+    }
+    animate(t0)
+
+    return () => {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+      controls.dispose()
+      renderer.dispose()
+      scene.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose()
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose())
+          else obj.material.dispose()
+        }
+      })
+      if (renderer.domElement.parentNode === mount) {
+        mount.removeChild(renderer.domElement)
+      }
+    }
+  }, [probe, depth, kind, sector, nearbyTypes])
+
   if (!probe) {
     return (
       <section className="ug-panel ug-empty">
         <div className="panel-head">
-          <h2>Yeraltı görünümü</h2>
-          <p>Koordinat girin veya haritadan nokta seçin — galeri burada açılır.</p>
+          <h2>Yeraltı 3D</h2>
+          <p>Koordinat girin — 3D galeri burada açılır.</p>
         </div>
         <div className="ug-placeholder">
           <span>Görüntü bekleniyor…</span>
@@ -20,16 +297,7 @@ export default function UndergroundView({ probe, depth = 0, levelLabel }) {
     )
   }
 
-  const absDepth = Math.abs(Number(depth) || 0)
-  const depthNorm = Math.min(absDepth / 50, 1)
   const room = probe.room
-  const kind = room?.kind || (probe.inRock ? 'rock' : 'gallery')
-  const sector = probe.roomPosition?.sector || 'orta'
-  const nearGold = probe.nearby.some((d) => d.type === 'gold')
-  const nearSilver = probe.nearby.some((d) => d.type === 'silver')
-  const nearCopper = probe.nearby.some((d) => d.type === 'copper')
-  const closest = probe.nearby[0]
-
   const title =
     kind === 'rock'
       ? 'Kaya kütlesi'
@@ -38,63 +306,17 @@ export default function UndergroundView({ probe, depth = 0, levelLabel }) {
         : kind === 'chamber'
           ? room?.name || 'Salon'
           : room?.name || 'Galeri'
-
-  const sceneClass = [
-    'ug-scene',
-    `ug-kind-${kind}`,
-    nearGold ? 'ug-has-gold' : '',
-    nearSilver ? 'ug-has-silver' : '',
-    nearCopper ? 'ug-has-copper' : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
-
-  const fogOpacity = 0.15 + depthNorm * 0.45
-  const lampOpacity = 0.85 - depthNorm * 0.35
-  const lookSkew =
-    sector.includes('doğu') ? 6 : sector.includes('batı') ? -6 : 0
-  const lookPitch =
-    sector.includes('kuzey') ? -3 : sector.includes('güney') ? 3 : 0
+  const closest = probe.nearby[0]
 
   return (
     <section className="ug-panel">
       <div className="panel-head">
-        <h2>Yeraltı görünümü</h2>
-        <p>Koordinata göre üretilen galeri — derinlik ve damar güncellenir.</p>
+        <h2>Yeraltı 3D</h2>
+        <p>Sürükleyerek bakın · tekerlek ile yakınlaşın</p>
       </div>
 
-      <div
-        className={sceneClass}
-        style={{
-          '--ug-depth': String(depthNorm),
-          '--ug-fog': String(fogOpacity),
-          '--ug-lamp': String(lampOpacity),
-          '--ug-skew': `${lookSkew}deg`,
-          '--ug-pitch': `${lookPitch}deg`,
-        }}
-        role="img"
-        aria-label={`${title}, derinlik ${depth} m`}
-      >
-        <div className="ug-sky-rock" aria-hidden="true" />
-        <div className="ug-tunnel" aria-hidden="true">
-          <div className="ug-wall ug-wall-l" />
-          <div className="ug-wall ug-wall-r" />
-          <div className="ug-floor" />
-          <div className="ug-ceiling" />
-          <div className="ug-mouth" />
-        </div>
-
-        {kind === 'chamber' && <div className="ug-chamber-flare" aria-hidden="true" />}
-        {kind === 'shaft' && <div className="ug-shaft-well" aria-hidden="true" />}
-        {kind === 'rock' && <div className="ug-rock-face" aria-hidden="true" />}
-
-        <div className="ug-lamp" aria-hidden="true" />
-        <div className="ug-dust" aria-hidden="true" />
-
-        {nearGold && <div className="ug-vein ug-vein-gold" aria-hidden="true" />}
-        {nearSilver && <div className="ug-vein ug-vein-silver" aria-hidden="true" />}
-        {nearCopper && <div className="ug-vein ug-vein-copper" aria-hidden="true" />}
-
+      <div className="ug-scene ug-scene-3d">
+        <div className="ug-canvas-host" ref={mountRef} />
         <div className="ug-hud">
           <div className="ug-hud-title">{title}</div>
           <div className="ug-hud-meta">
@@ -115,8 +337,10 @@ export default function UndergroundView({ probe, depth = 0, levelLabel }) {
             <div className="ug-hud-warn">Galeri dışında — sağlam kaya</div>
           )}
         </div>
-
-        <div className="ug-load-bar" key={`${probe.x}-${probe.y}-${depth}`} />
+        <div
+          className="ug-load-bar"
+          key={`${probe.x}-${probe.y}-${depth}-${kind}`}
+        />
       </div>
     </section>
   )
