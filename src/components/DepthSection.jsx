@@ -13,6 +13,7 @@ export default function DepthSection({
   levelId,
   x,
   depth,
+  onSelectLevel,
 }) {
   const { minX, maxX } = mineMeta.bounds
   const zMax = mineMeta.depthRange.max // 0
@@ -86,9 +87,23 @@ export default function DepthSection({
       <div className="panel-head">
         <h2>Yeraltı kesiti 0 … −50 m</h2>
         <p>
-          Düşey ölçek gerçek metre. Yatay eksen doğu (X). Odalar kat
-          derinliğinde, kuyu düşey bağlanır.
+          Kat şeridine tıklayarak seviye seçin. Düşey ölçek gerçek metre.
         </p>
+      </div>
+
+      <div className="level-chip-row">
+        {levels.map((lvl) => (
+          <button
+            key={lvl.id}
+            type="button"
+            className={
+              lvl.id === levelId ? 'level-chip active' : 'level-chip'
+            }
+            onClick={() => onSelectLevel?.(lvl.id)}
+          >
+            {lvl.label}
+          </button>
+        ))}
       </div>
 
       <svg
@@ -214,8 +229,33 @@ export default function DepthSection({
           )
         })}
 
+        {levels.map((lvl) => (
+          <rect
+            key={`hit-${lvl.id}`}
+            x={padL}
+            y={sy(lvl.depth) - 8}
+            width={plotW}
+            height={16}
+            fill={
+              lvl.id === levelId
+                ? 'rgba(240,180,41,0.08)'
+                : 'transparent'
+            }
+            className="depth-hit"
+            onClick={() => onSelectLevel?.(lvl.id)}
+            style={{ cursor: 'pointer' }}
+          />
+        ))}
+
         {bands.map((b) => (
-          <g key={b.id}>
+          <g
+            key={b.id}
+            onClick={() => {
+              const lvl = levels.find((l) => l.depth === b.z)
+              if (lvl) onSelectLevel?.(lvl.id)
+            }}
+            style={{ cursor: 'pointer' }}
+          >
             <rect
               x={sx(b.x0)}
               y={sy(b.z) - b.thickness / 2}

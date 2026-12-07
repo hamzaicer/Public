@@ -55,6 +55,38 @@ export function saveMineState(state) {
   )
 }
 
+export function exportMineJson(state) {
+  return JSON.stringify(
+    {
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      geoAnchor: state.geoAnchor,
+      rooms: state.rooms,
+      deposits: state.deposits,
+      shafts: state.shafts,
+      targetRoomId: state.targetRoomId,
+    },
+    null,
+    2,
+  )
+}
+
+export function importMineJson(text) {
+  const parsed = JSON.parse(text)
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Geçersiz JSON')
+  }
+  return {
+    geoAnchor: { ...defaultAnchor, ...(parsed.geoAnchor || {}) },
+    rooms: Array.isArray(parsed.rooms) ? parsed.rooms : clone(defaultRooms),
+    deposits: Array.isArray(parsed.deposits)
+      ? parsed.deposits
+      : clone(defaultDeposits),
+    shafts: Array.isArray(parsed.shafts) ? parsed.shafts : clone(defaultShafts),
+    targetRoomId: parsed.targetRoomId ?? null,
+  }
+}
+
 export function uid(prefix) {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`
 }

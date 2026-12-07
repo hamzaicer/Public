@@ -10,6 +10,14 @@ import {
 } from '../lib/geo.js'
 import { formatCoord } from '../lib/geometry.js'
 
+const PRESETS = [
+  { label: 'Kuyu ağzı', x: 35, y: 130, levelId: 'l0' },
+  { label: 'Ana galeri', x: 150, y: 130, levelId: 'l10' },
+  { label: 'Malzeme', x: 100, y: 180, levelId: 'l10' },
+  { label: 'Doğu salon', x: 260, y: 120, levelId: 'l25' },
+  { label: 'Altın −50', x: 160, y: 90, levelId: 'l50' },
+]
+
 export default function LiveLocation({
   mineX,
   mineY,
@@ -18,11 +26,13 @@ export default function LiveLocation({
   onTrackingChange,
   onPosition,
   trailLength,
+  onJumpPreset,
 }) {
   const [mapsInput, setMapsInput] = useState('')
   const [parseError, setParseError] = useState('')
   const [geoError, setGeoError] = useState('')
   const [accuracy, setAccuracy] = useState(null)
+  const [heading, setHeading] = useState(null)
   const [demo, setDemo] = useState(false)
   const watchRef = useRef(null)
   const demoRef = useRef(null)
@@ -90,7 +100,9 @@ export default function LiveLocation({
     onTrackingChange(true)
     watchRef.current = navigator.geolocation.watchPosition(
       (pos) => {
-        const { latitude, longitude, accuracy: acc } = pos.coords
+        const { latitude, longitude, accuracy: acc, heading: hdg } =
+          pos.coords
+        if (Number.isFinite(hdg)) setHeading(hdg)
         applyLatLng(latitude, longitude, {
           accuracy: acc,
           source: 'gps',
@@ -175,6 +187,19 @@ export default function LiveLocation({
         <p className="live-badge">GPS takibi açık · iz {trailLength} nokta</p>
       )}
 
+      <div className="preset-row">
+        {PRESETS.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            className="btn-ghost preset-btn"
+            onClick={() => onJumpPreset?.(p)}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+
       <form className="maps-import" onSubmit={handleImport}>
         <label className="field">
           <span>Google Maps linki veya lat, lng</span>
@@ -213,8 +238,12 @@ export default function LiveLocation({
           <dd>{accuracy != null ? `±${Math.round(accuracy)} m` : '—'}</dd>
         </div>
         <div>
-          <dt>Referans</dt>
-          <dd>{geoAnchor.label}</dd>
+          <dt>Pusula</dt>
+          <dd>
+            {heading != null && Number.isFinite(heading)
+              ? `${Math.round(heading)}°`
+              : '—'}
+          </dd>
         </div>
       </dl>
 

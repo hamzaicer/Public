@@ -425,6 +425,11 @@ a {
   display: none;
 }
 
+.ug-walk-hint {
+  display: inline-block !important;
+  margin: 0 0 0.65rem !important;
+}
+
 .coord-compact .field {
   margin-top: 0.65rem;
 }
@@ -439,6 +444,60 @@ a {
 
 .tools-in-tab {
   margin-bottom: 0;
+}
+
+.map-toolbar,
+.pane-actions,
+.level-chip-row,
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+  align-items: center;
+}
+
+.map-tool-btn {
+  min-width: 2.2rem;
+  min-height: 2.1rem;
+  padding: 0.25rem 0.55rem;
+}
+
+.map-zoom-label,
+.map-measure-readout {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.map-measure-readout strong {
+  color: #7ec8ff;
+}
+
+.level-chip,
+.preset-btn {
+  min-height: 2rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.level-chip {
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+.level-chip.active {
+  background: var(--lamp);
+  border-color: var(--lamp);
+  color: #1a1208;
+  font-weight: 600;
+}
+
+.depth-hit:hover {
+  fill: rgba(240, 180, 41, 0.12) !important;
 }
 
 .workspace-intro {

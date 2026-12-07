@@ -7,8 +7,14 @@ import { formatCoord } from '../lib/geometry.js'
 /**
  * Koordinata bağlı 3D yeraltı galerisi (Three.js).
  */
-export default function UndergroundView({ probe, depth = 0, levelLabel }) {
+export default function UndergroundView({
+  probe,
+  depth = 0,
+  levelLabel,
+  walkMode = false,
+}) {
   const mountRef = useRef(null)
+  const walkRef = useRef({ fwd: 0, strafe: 0 })
 
   const kind = useMemo(() => {
     if (!probe) return 'empty'
@@ -241,6 +247,25 @@ export default function UndergroundView({ probe, depth = 0, levelLabel }) {
 
     let raf = 0
     const t0 = performance.now()
+    controls.enabled = !walkMode
+
+    function onKeyDown(e) {
+      if (!walkMode) return
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') walkRef.current.fwd = 1
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') walkRef.current.fwd = -1
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') walkRef.current.strafe = -1
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') walkRef.current.strafe = 1
+    }
+    function onKeyUp(e) {
+      if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'KeyS' || e.code === 'ArrowDown') {
+        walkRef.current.fwd = 0
+      }
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft' || e.code === 'KeyD' || e.code === 'ArrowRight') {
+        walkRef.current.strafe = 0
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
 
     function onResize() {
       const w = mount.clientWidth || width
@@ -260,6 +285,23 @@ export default function UndergroundView({ probe, depth = 0, levelLabel }) {
         kind === 'chamber' ? 4.0 - absDepth * 1.1 : 3.0 - absDepth * 0.9
       lamp.intensity = base * (0.93 + Math.sin(t * 2.8) * 0.07)
       dust.rotation.y = t * 0.025
+
+      if (walkMode) {
+        const speed = 0.045
+        const dir = new THREE.Vector3()
+        camera.getWorldDirection(dir)
+        dir.y = 0
+        dir.normalize()
+        const right = new THREE.Vector3().crossVectors(dir, camera.up).normalize()
+        camera.position.addScaledVector(dir, walkRef.current.fwd * speed)
+        camera.position.addScaledVector(right, walkRef.current.strafe * speed)
+        camera.position.y = Math.max(1.2, Math.min(2.4, camera.position.y))
+        // soft bounds
+        camera.position.x = Math.max(-2.2, Math.min(2.2, camera.position.x))
+        camera.position.z = Math.max(-8, Math.min(3.5, camera.position.z))
+        controls.target.copy(camera.position).add(dir.multiplyScalar(2))
+      }
+
       controls.update()
       renderer.render(scene, camera)
     }
@@ -268,6 +310,8 @@ export default function UndergroundView({ probe, depth = 0, levelLabel }) {
     return () => {
       cancelAnimationFrame(raf)
       ro.disconnect()
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
       controls.dispose()
       renderer.dispose()
       scene.traverse((obj) => {
@@ -281,7 +325,7 @@ export default function UndergroundView({ probe, depth = 0, levelLabel }) {
         mount.removeChild(renderer.domElement)
       }
     }
-  }, [probe, depth, kind, sector, nearbyTypes])
+  }, [probe, depth, kind, sector, nearbyTypes, walkMode])
 
   if (!probe) {
     return (
@@ -314,6 +358,9 @@ export default function UndergroundView({ probe, depth = 0, levelLabel }) {
         <h2>Yeraltı 3D</h2>
         <p>Sürükleyerek bakın · tekerlek ile yakınlaşın</p>
       </div>
+      {walkMode && (
+        <p className="live-badge ug-walk-hint">Yürüme açık · W A S D / ok tuşları</p>
+      )}
 
       <div className="ug-scene ug-scene-3d">
         <div className="ug-canvas-host" ref={mountRef} />

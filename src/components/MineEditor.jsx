@@ -26,6 +26,13 @@ export default function MineEditor({
   onDeleteShaft,
   targetRoomId,
   onTargetRoomChange,
+  onUndo,
+  canUndo,
+  onExport,
+  onImportFile,
+  onResetData,
+  measureMode,
+  onToggleMeasure,
 }) {
   const levelRooms = rooms.filter((r) => r.levelId === levelId)
 
@@ -37,6 +44,44 @@ export default function MineEditor({
           Kat planına tıklayarak oda çizın, damar veya kuyu ekleyin. Hedef oda
           seçince giriş/çıkış uyarısı gelir.
         </p>
+      </div>
+
+      <div className="mode-row">
+        <button
+          type="button"
+          className="btn-ghost mode-btn"
+          disabled={!canUndo}
+          onClick={onUndo}
+        >
+          Geri al
+        </button>
+        <button
+          type="button"
+          className={measureMode ? 'btn-primary mode-btn' : 'btn-ghost mode-btn'}
+          onClick={onToggleMeasure}
+        >
+          Mesafe ölç
+        </button>
+        <button type="button" className="btn-ghost mode-btn" onClick={onExport}>
+          Dışa aktar
+        </button>
+        <button
+          type="button"
+          className="btn-ghost mode-btn"
+          onClick={() => document.getElementById('oyuk-import')?.click()}
+        >
+          İçe aktar
+        </button>
+        <button type="button" className="btn-ghost mode-btn" onClick={onResetData}>
+          Sıfırla
+        </button>
+        <input
+          id="oyuk-import"
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={onImportFile}
+        />
       </div>
 
       <div className="mode-row">

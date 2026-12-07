@@ -1,5 +1,5 @@
-import { useId, useMemo, useRef } from 'react'
-import { centroid } from '../lib/geometry.js'
+import { useId, useMemo, useRef, useState } from 'react'
+import { centroid, distance } from '../lib/geometry.js'
 import { mineralMeta, mineMeta } from '../data/mine.js'
 
 const KIND_FILL = {
@@ -19,6 +19,8 @@ export default function MineMap({
   live = false,
   draftPoints = [],
   editMode = 'navigate',
+  measureMode = false,
+  onMeasureChange,
 }) {
   const svgRef = useRef(null)
   const patternId = useId().replace(/:/g, '')
@@ -27,6 +29,9 @@ export default function MineMap({
   const height = maxY - minY
   const padX = 36
   const padY = 22
+  const [zoom, setZoom] = useState(1)
+  const [measureA, setMeasureA] = useState(null)
+  const [measureB, setMeasureB] = useState(null)
 
   const roomLabels = useMemo(
     () =>
@@ -45,6 +50,23 @@ export default function MineMap({
       .join(' ')
   }, [trail])
 
+  const baseVb = {
+    x: minX - padX,
+    y: minY - padY,
+    w: width + padX * 2,
+    h: height + padY * 2,
+  }
+  const cx = baseVb.x + baseVb.w / 2
+  const cy = baseVb.y + baseVb.h / 2
+  const vbW = baseVb.w / zoom
+  const vbH = baseVb.h / zoom
+  const viewBox = `${cx - vbW / 2} ${cy - vbH / 2} ${vbW} ${vbH}`
+
+  const measureDist =
+    measureA && measureB
+      ? distance(measureA.x, measureA.y, measureB.x, measureB.y)
+      : null
+
   function clientToMine(event) {
     const svg = svgRef.current
     if (!svg) return null
@@ -61,15 +83,59 @@ export default function MineMap({
     const p = clientToMine(event)
     if (!p) return
     if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) return
+
+    if (measureMode) {
+      if (!measureA || (measureA && measureB)) {
+        setMeasureA(p)
+        setMeasureB(null)
+        onMeasureChange?.(null)
+      } else {
+        setMeasureB(p)
+        const d = distance(measureA.x, measureA.y, p.x, p.y)
+        onMeasureChange?.(d)
+      }
+      return
+    }
+
     onPick(p.x, p.y)
   }
 
   return (
     <div className="map-shell">
+      <div className="map-toolbar">
+        <button
+          type="button"
+          className="btn-ghost map-tool-btn"
+          onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
+        >
+          +
+        </button>
+        <button
+          type="button"
+          className="btn-ghost map-tool-btn"
+          onClick={() => setZoom((z) => Math.max(0.75, Number((z - 0.25).toFixed(2))))}
+        >
+          −
+        </button>
+        <button
+          type="button"
+          className="btn-ghost map-tool-btn"
+          onClick={() => setZoom(1)}
+        >
+          1:1
+        </button>
+        <span className="map-zoom-label">{Math.round(zoom * 100)}%</span>
+        {measureDist != null && (
+          <span className="map-measure-readout">
+            Ölçüm: <strong>{measureDist.toFixed(1)} m</strong>
+          </span>
+        )}
+      </div>
+
       <svg
         ref={svgRef}
         className="mine-map"
-        viewBox={`${minX - padX} ${minY - padY} ${width + padX * 2} ${height + padY * 2}`}
+        viewBox={viewBox}
         role="img"
         aria-label="Maden kat planı"
         onClick={handleClick}
@@ -98,6 +164,10 @@ export default function MineMap({
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
+          <radialGradient id={`heat-${patternId}`}>
+            <stop offset="0%" stopColor="rgba(240,180,41,0.35)" />
+            <stop offset="100%" stopColor="rgba(240,180,41,0)" />
+          </radialGradient>
         </defs>
 
         <rect
@@ -121,12 +191,7 @@ export default function MineMap({
                 stroke="rgba(243,235,224,0.06)"
                 strokeWidth="0.8"
               />
-              <text
-                x={x}
-                y={maxY + 12}
-                className="map-tick"
-                textAnchor="middle"
-              >
+              <text x={x} y={maxY + 12} className="map-tick" textAnchor="middle">
                 {x}
               </text>
             </g>
@@ -144,12 +209,7 @@ export default function MineMap({
                 stroke="rgba(243,235,224,0.05)"
                 strokeWidth="0.8"
               />
-              <text
-                x={minX - 10}
-                y={y + 3}
-                className="map-tick"
-                textAnchor="end"
-              >
+              <text x={minX - 10} y={y + 3} className="map-tick" textAnchor="end">
                 {y}
               </text>
             </g>
@@ -233,16 +293,14 @@ export default function MineMap({
 
         {deposits.map((dep) => {
           const meta = mineralMeta[dep.type]
-          const near =
-            probe &&
-            probe.nearby.some((n) => n.id === dep.id)
+          const near = probe && probe.nearby.some((n) => n.id === dep.id)
           return (
-            <g
-              key={dep.id}
-              transform={`translate(${dep.x} ${dep.y})`}
-              filter={near ? `url(#glow-${patternId})` : undefined}
-            >
-              <g className={near ? 'deposit deposit-hot' : 'deposit'}>
+            <g key={dep.id} transform={`translate(${dep.x} ${dep.y})`}>
+              <circle r="22" fill={`url(#heat-${patternId})`} opacity="0.9" />
+              <g
+                className={near ? 'deposit deposit-hot' : 'deposit'}
+                filter={near ? `url(#glow-${patternId})` : undefined}
+              >
                 <circle r={near ? 7 : 5.5} fill={meta.color} opacity="0.95" />
                 <circle
                   r={near ? 11 : 9}
@@ -251,13 +309,39 @@ export default function MineMap({
                   strokeOpacity="0.45"
                   strokeWidth="1.2"
                 />
-                <text y={-12} textAnchor="middle" className="deposit-label">
+                <text y="-12" textAnchor="middle" className="deposit-label">
                   {meta.short}
                 </text>
               </g>
             </g>
           )
         })}
+
+        {measureA && (
+          <circle cx={measureA.x} cy={measureA.y} r="4" fill="#7ec8ff" />
+        )}
+        {measureA && measureB && (
+          <g>
+            <line
+              x1={measureA.x}
+              y1={measureA.y}
+              x2={measureB.x}
+              y2={measureB.y}
+              stroke="#7ec8ff"
+              strokeWidth="1.8"
+              strokeDasharray="5 4"
+            />
+            <circle cx={measureB.x} cy={measureB.y} r="4" fill="#7ec8ff" />
+            <text
+              x={(measureA.x + measureB.x) / 2}
+              y={(measureA.y + measureB.y) / 2 - 6}
+              className="probe-coord"
+              textAnchor="middle"
+            >
+              {measureDist.toFixed(1)} m
+            </text>
+          </g>
+        )}
 
         {probe && (
           <g
@@ -279,13 +363,15 @@ export default function MineMap({
         )}
       </svg>
       <p className="map-hint">
-        {editMode === 'draw-room'
-          ? 'Oda köşelerini tıklayın, sonra “Odayı kaydet”.'
-          : editMode === 'place-deposit'
-            ? 'Damar noktasını tıklayın.'
-            : editMode === 'place-shaft'
-              ? 'Kuyu konumunu tıklayın (tüm katlara bağlanır).'
-              : 'Haritada tıklayın veya canlı konumla yürüyün — iz ve oda tarafı güncellenir'}
+        {measureMode
+          ? 'Ölçüm: iki nokta tıklayın — mesafe metre cinsinden.'
+          : editMode === 'draw-room'
+            ? 'Oda köşelerini tıklayın, sonra “Odayı kaydet”.'
+            : editMode === 'place-deposit'
+              ? 'Damar noktasını tıklayın.'
+              : editMode === 'place-shaft'
+                ? 'Kuyu konumunu tıklayın (tüm katlara bağlanır).'
+                : 'Haritada tıklayın · zoom araç çubuğundan'}
       </p>
     </div>
   )

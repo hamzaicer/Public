@@ -23,6 +23,8 @@ import { geoAnchor as defaultAnchor } from './data/geo.js'
 import { probeAt } from './lib/geometry.js'
 import {
   defaultState,
+  exportMineJson,
+  importMineJson,
   loadMineState,
   saveMineState,
   uid,
@@ -57,6 +59,10 @@ export default function App() {
   const [draftPoints, setDraftPoints] = useState([])
   const [depositType, setDepositType] = useState('gold')
   const [alerts, setAlerts] = useState([])
+  const [history, setHistory] = useState([])
+  const [measureMode, setMeasureMode] = useState(false)
+  const [measureMeters, setMeasureMeters] = useState(null)
+  const [walkMode, setWalkMode] = useState(false)
 
   const { rooms, deposits, shafts, geoAnchor, targetRoomId } = mine
 
@@ -77,7 +83,46 @@ export default function App() {
   }, [mine])
 
   function patchMine(partial) {
-    setMine((prev) => ({ ...prev, ...partial }))
+    setMine((prev) => {
+      setHistory((h) => [...h.slice(-24), prev])
+      return { ...prev, ...partial }
+    })
+  }
+
+  function undoMine() {
+    setHistory((h) => {
+      if (!h.length) return h
+      const prev = h[h.length - 1]
+      setMine(prev)
+      return h.slice(0, -1)
+    })
+  }
+
+  function handleExport() {
+    const blob = new Blob([exportMineJson(mine)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'oyuk-saha.json'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  function handleImportFile(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      try {
+        const next = importMineJson(String(reader.result || ''))
+        setHistory((h) => [...h.slice(-24), mine])
+        setMine(next)
+      } catch (err) {
+        pushAlert('leave', err.message || 'İçe aktarma başarısız')
+      }
+      event.target.value = ''
+    }
+    reader.readAsText(file)
   }
 
   function pushAlert(kind, text) {
@@ -240,7 +285,13 @@ export default function App() {
           <span>
             <strong>Durum</strong> {statusLine}
           </span>
+          {measureMeters != null && (
+            <span>
+              <strong>Ölçüm</strong> {measureMeters.toFixed(1)} m
+            </span>
+          )}
           {tracking && <span className="status-live">Canlı takip</span>}
+          {walkMode && <span className="status-live">3D yürüme</span>}
         </div>
 
         <nav className="view-tabs" aria-label="Görünümler">
@@ -284,32 +335,65 @@ export default function App() {
 
           <section className="workbench-main" aria-live="polite">
             {tab === 'plan' && (
-              <MineMap
-                rooms={levelRooms}
-                deposits={levelDeposits}
-                shafts={shafts}
-                probe={probe}
-                onPick={handleMapClick}
-                highlightedRoomId={probe?.room?.id}
-                trail={trail}
-                live={tracking}
-                draftPoints={draftPoints}
-                editMode={editMode}
-              />
+              <>
+                <div className="pane-actions">
+                  <button
+                    type="button"
+                    className={
+                      measureMode ? 'btn-primary mode-btn' : 'btn-ghost mode-btn'
+                    }
+                    onClick={() => {
+                      setMeasureMode((v) => !v)
+                      setMeasureMeters(null)
+                      setEditMode('navigate')
+                    }}
+                  >
+                    Mesafe ölç
+                  </button>
+                </div>
+                <MineMap
+                  rooms={levelRooms}
+                  deposits={levelDeposits}
+                  shafts={shafts}
+                  probe={probe}
+                  onPick={handleMapClick}
+                  highlightedRoomId={probe?.room?.id}
+                  trail={trail}
+                  live={tracking}
+                  draftPoints={draftPoints}
+                  editMode={measureMode ? 'navigate' : editMode}
+                  measureMode={measureMode}
+                  onMeasureChange={setMeasureMeters}
+                />
+              </>
             )}
 
             {tab === 'yeralti' && (
-              <Suspense
-                fallback={
-                  <div className="ug-placeholder">3D galeri yükleniyor…</div>
-                }
-              >
-                <UndergroundView
-                  probe={probe}
-                  depth={depth}
-                  levelLabel={levelLabel}
-                />
-              </Suspense>
+              <>
+                <div className="pane-actions">
+                  <button
+                    type="button"
+                    className={
+                      walkMode ? 'btn-primary mode-btn' : 'btn-ghost mode-btn'
+                    }
+                    onClick={() => setWalkMode((v) => !v)}
+                  >
+                    {walkMode ? 'Yürümeyi kapat' : '3D yürü'}
+                  </button>
+                </div>
+                <Suspense
+                  fallback={
+                    <div className="ug-placeholder">3D galeri yükleniyor…</div>
+                  }
+                >
+                  <UndergroundView
+                    probe={probe}
+                    depth={depth}
+                    levelLabel={levelLabel}
+                    walkMode={walkMode}
+                  />
+                </Suspense>
+              </>
             )}
 
             {tab === 'kesit' && (
@@ -321,6 +405,7 @@ export default function App() {
                 levelId={levelId}
                 x={x}
                 depth={depth}
+                onSelectLevel={handleLevelChange}
               />
             )}
 
@@ -333,6 +418,14 @@ export default function App() {
                 onTrackingChange={handleTrackingChange}
                 onPosition={handleLivePosition}
                 trailLength={trail.length}
+                onJumpPreset={(p) => {
+                  const lid = p.levelId || levelId
+                  setLevelId(lid)
+                  setX(p.x)
+                  setY(p.y)
+                  runProbe(p.x, p.y, lid)
+                  setTab('plan')
+                }}
               />
             )}
 
@@ -350,6 +443,7 @@ export default function App() {
                   onModeChange={(m) => {
                     setEditMode(m)
                     setDraftPoints([])
+                    setMeasureMode(false)
                     if (m !== 'navigate') setTab('plan')
                   }}
                   draftPoints={draftPoints}
@@ -388,6 +482,21 @@ export default function App() {
                   onTargetRoomChange={(id) =>
                     patchMine({ targetRoomId: id })
                   }
+                  onUndo={undoMine}
+                  canUndo={history.length > 0}
+                  onExport={handleExport}
+                  onImportFile={handleImportFile}
+                  onResetData={() => {
+                    setHistory((h) => [...h.slice(-24), mine])
+                    setMine(defaultState())
+                  }}
+                  measureMode={measureMode}
+                  onToggleMeasure={() => {
+                    setMeasureMode((v) => !v)
+                    setMeasureMeters(null)
+                    setEditMode('navigate')
+                    setTab('plan')
+                  }}
                 />
               </div>
             )}
