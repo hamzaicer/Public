@@ -1,0 +1,122 @@
+import { mineralMeta } from '../data/mine.js'
+import { formatCoord } from '../lib/geometry.js'
+
+const STATUS_COPY = {
+  'room-mineral': 'Oda içinde — yakında cevher var',
+  'room-empty': 'Oda içinde — bu noktada kayıtlı damar yok',
+  'rock-mineral': 'Kaya kütlesi — yakında cevher izi',
+  rock: 'Kaya / boş alan — oda veya damar yok',
+}
+
+export default function ProbeResult({ probe, levelLabel }) {
+  if (!probe) {
+    return (
+      <aside className="result-panel result-empty">
+        <h2>Sonuç</h2>
+        <p>
+          Haritadan bir nokta seçin veya koordinat girip sorgulayın. Oda
+          şekilleri ve damarlar burada listelenir.
+        </p>
+      </aside>
+    )
+  }
+
+  const room = probe.room
+
+  return (
+    <aside className="result-panel">
+      <h2>Sonuç</h2>
+      <p className="result-status">{STATUS_COPY[probe.status]}</p>
+
+      <dl className="result-meta">
+        <div>
+          <dt>Koordinat</dt>
+          <dd>
+            <code>
+              {formatCoord(probe.x)}, {formatCoord(probe.y)}
+            </code>
+          </dd>
+        </div>
+        <div>
+          <dt>Kat</dt>
+          <dd>{levelLabel}</dd>
+        </div>
+      </dl>
+
+      {room ? (
+        <div className="result-block">
+          <h3>Oda / galeri</h3>
+          <p className="result-room-name">{room.name}</p>
+          <p className="result-room-kind">
+            {room.kind === 'chamber'
+              ? 'Salon / oda'
+              : room.kind === 'shaft'
+                ? 'Kuyu bağlantısı'
+                : 'Galeri / koridor'}
+          </p>
+          <svg
+            className="room-thumb"
+            viewBox={thumbViewBox(room.points)}
+            aria-hidden="true"
+          >
+            <path
+              d={room.points
+                .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`)
+                .join(' ')
+                .concat(' Z')}
+              fill="rgba(240, 180, 41, 0.25)"
+              stroke="#f0b429"
+              strokeWidth="2"
+            />
+          </svg>
+        </div>
+      ) : (
+        <div className="result-block">
+          <h3>Oda / galeri</h3>
+          <p>Bu koordinat bilinen bir odanın dışında.</p>
+        </div>
+      )}
+
+      <div className="result-block">
+        <h3>Yakındaki kaynaklar</h3>
+        {probe.nearby.length === 0 ? (
+          <p>45 m yarıçapta kayıtlı altın / gümüş / bakır yok.</p>
+        ) : (
+          <ul className="deposit-list">
+            {probe.nearby.map((dep) => {
+              const meta = mineralMeta[dep.type]
+              return (
+                <li key={dep.id}>
+                  <span
+                    className="swatch"
+                    style={{ background: meta.color }}
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <strong>
+                      {meta.label} — {dep.label}
+                    </strong>
+                    <span>
+                      {dep.grade} {dep.unit} · {dep.distance.toFixed(1)} m
+                    </span>
+                    <span className="muted">{dep.note}</span>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+    </aside>
+  )
+}
+
+function thumbViewBox(points) {
+  const xs = points.map((p) => p[0])
+  const ys = points.map((p) => p[1])
+  const minX = Math.min(...xs) - 8
+  const maxX = Math.max(...xs) + 8
+  const minY = Math.min(...ys) - 8
+  const maxY = Math.max(...ys) + 8
+  return `${minX} ${minY} ${maxX - minX} ${maxY - minY}`
+}
