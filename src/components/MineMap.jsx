@@ -11,11 +11,14 @@ const KIND_FILL = {
 export default function MineMap({
   rooms,
   deposits,
+  shafts = [],
   probe,
   onPick,
   highlightedRoomId,
   trail = [],
   live = false,
+  draftPoints = [],
+  editMode = 'navigate',
 }) {
   const svgRef = useRef(null)
   const patternId = useId().replace(/:/g, '')
@@ -183,6 +186,24 @@ export default function MineMap({
           </text>
         ))}
 
+        {shafts.map((shaft) => (
+          <g key={shaft.id} transform={`translate(${shaft.x} ${shaft.y})`}>
+            <rect
+              x="-8"
+              y="-8"
+              width="16"
+              height="16"
+              rx="2"
+              fill="rgba(120,140,150,0.45)"
+              stroke="rgba(200,210,220,0.8)"
+              strokeWidth="1.4"
+            />
+            <text y="-12" textAnchor="middle" className="deposit-label">
+              kuyu
+            </text>
+          </g>
+        ))}
+
         {trailPath && (
           <path
             d={trailPath}
@@ -193,6 +214,21 @@ export default function MineMap({
             strokeLinejoin="round"
             className="walk-trail"
           />
+        )}
+
+        {draftPoints.length > 0 && (
+          <g className="draft-room">
+            <polyline
+              points={draftPoints.map((p) => `${p.x},${p.y}`).join(' ')}
+              fill="none"
+              stroke="#f0b429"
+              strokeWidth="1.8"
+              strokeDasharray="4 3"
+            />
+            {draftPoints.map((p, i) => (
+              <circle key={i} cx={p.x} cy={p.y} r="3" fill="#f0b429" />
+            ))}
+          </g>
         )}
 
         {deposits.map((dep) => {
@@ -243,8 +279,13 @@ export default function MineMap({
         )}
       </svg>
       <p className="map-hint">
-        Haritada tıklayın veya canlı konumla yürüyün — iz ve oda tarafı
-        güncellenir
+        {editMode === 'draw-room'
+          ? 'Oda köşelerini tıklayın, sonra “Odayı kaydet”.'
+          : editMode === 'place-deposit'
+            ? 'Damar noktasını tıklayın.'
+            : editMode === 'place-shaft'
+              ? 'Kuyu konumunu tıklayın (tüm katlara bağlanır).'
+              : 'Haritada tıklayın veya canlı konumla yürüyün — iz ve oda tarafı güncellenir'}
       </p>
     </div>
   )

@@ -1,6 +1,6 @@
 # OYUK
 
-Yeraltı madencilik haritası: Google Maps / GPS koordinatı ile yer tespiti, canlı yürüyüş izi, altın-gümüş damarları ve oda içi konum.
+Yeraltı madencilik haritası (0 … −50 m): Google Maps / GPS, canlı yürüyüş, saha referansı, oda/damar düzenleme, kuyu bağlantıları, hedef oda alarmı ve doğru ölçekli yeraltı kesiti.
 
 ## Çalıştırma
 
@@ -9,11 +9,12 @@ npm install
 npm run dev
 ```
 
-## Kullanım
+## Özellikler
 
-1. **Google Maps’ten çek** — `lat,lng` veya Maps linkini yapıştırın.
-2. **GPS ile takip et** — telefonda yürürken konum kat planına işlenir.
-3. **Demo yürüyüş** — yeraltı / GPS yokken örnek galeri rotası.
-4. Sonuç panelinde odanın hangi tarafında olduğunuz (kuzey/güney/doğu/batı) ve merkeze mesafe görünür.
+- **Saha referansı** — kuyu ağzı lat/lng ve grid kökeni (`localStorage`)
+- **Düzenle** — oda çiz, damar koy, kuyu koy (tüm katlara bağlanır)
+- **Alarm** — hedef odaya giriş / çıkış uyarısı
+- **Kesit** — yatay X, düşey derinlik 0 … −50 m (metre ölçeği)
+- **Canlı konum** — Maps linki, GPS veya demo yürüyüş
 
-Saha referansı `src/data/geo.js` içindedir; kendi kuyu ağzı lat/lng değerlerinizle değiştirin.
+Örnek veri `src/data/mine.js` ve `src/data/geo.js` içindedir.

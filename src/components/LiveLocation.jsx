@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { demoWalkPath, geoAnchor } from '../data/geo.js'
+import { demoWalkPath } from '../data/geo.js'
 import {
   formatLatLng,
   googleMapsEmbedUrl,
@@ -13,6 +13,7 @@ import { formatCoord } from '../lib/geometry.js'
 export default function LiveLocation({
   mineX,
   mineY,
+  geoAnchor,
   tracking,
   onTrackingChange,
   onPosition,
@@ -27,7 +28,7 @@ export default function LiveLocation({
   const demoRef = useRef(null)
   const demoIndex = useRef(0)
 
-  const geo = mineToLatLng(mineX, mineY)
+  const geo = mineToLatLng(mineX, mineY, geoAnchor)
   const embedSrc = googleMapsEmbedUrl(geo.lat, geo.lng)
 
   useEffect(() => {
@@ -54,7 +55,7 @@ export default function LiveLocation({
   }
 
   function applyLatLng(lat, lng, meta = {}) {
-    const mine = latLngToMine(lat, lng)
+    const mine = latLngToMine(lat, lng, geoAnchor)
     onPosition({
       x: mine.x,
       y: mine.y,
@@ -122,7 +123,7 @@ export default function LiveLocation({
     demoIndex.current = 0
     const step = () => {
       const point = demoWalkPath[demoIndex.current % demoWalkPath.length]
-      const ll = mineToLatLng(point.x, point.y)
+      const ll = mineToLatLng(point.x, point.y, geoAnchor)
       onPosition({
         x: point.x,
         y: point.y,

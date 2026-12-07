@@ -9,7 +9,13 @@ const STATUS_COPY = {
   rock: 'Kaya / boş alan — oda veya damar yok',
 }
 
-export default function ProbeResult({ probe, levelLabel, live }) {
+export default function ProbeResult({
+  probe,
+  levelLabel,
+  live,
+  depth,
+  geoAnchor,
+}) {
   if (!probe) {
     return (
       <aside className="result-panel result-empty">
@@ -23,7 +29,7 @@ export default function ProbeResult({ probe, levelLabel, live }) {
   }
 
   const room = probe.room
-  const wgs = mineToLatLng(probe.x, probe.y)
+  const wgs = mineToLatLng(probe.x, probe.y, geoAnchor)
   const roomPos = probe.roomPosition
 
   return (

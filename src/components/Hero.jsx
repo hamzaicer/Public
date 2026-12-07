@@ -16,10 +16,10 @@ export default function Hero({ onEnter }) {
 
       <div className="hero-copy">
         <p className="brand-mark">OYUK</p>
-        <h1>Maps’ten çek, yürürken odanı gör.</h1>
+        <h1>0…−50 m doğru kesit, canlı konum.</h1>
         <p className="lede">
-          Google Maps koordinatı veya GPS ile konum alın; kat planında hangi
-          odanın neresinde olduğunuzu izleyin.
+          Saha referansı, oda çizimi, kuyu bağlantısı ve hedef oda alarmı —
+          yeraltı görünümü metre ölçeğinde.
         </p>
         <div className="cta-row">
           <button type="button" className="btn-primary" onClick={onEnter}>
