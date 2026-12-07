@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { demoWalkPath, geoAnchor } from '../data/geo.js'
 import {
   formatLatLng,
   googleMapsEmbedUrl,
@@ -8,26 +7,47 @@ import {
   mineToLatLng,
   parseMapsInput,
 } from '../lib/geo.js'
-import { formatCoord } from '../lib/geometry.js'
+import { buildDemoWalkPath, formatCoord } from '../lib/geometry.js'
+
+const PRESETS = [
+  { label: 'Kuyu ağzı', x: 35, y: 130, levelId: 'l0' },
+  { label: 'Ana galeri kapı', x: 45, y: 130, levelId: 'l10' },
+  { label: 'Malzeme / Ag', x: 100, y: 180, levelId: 'l10' },
+  { label: 'Doğu Au yoğun', x: 300, y: 110, levelId: 'l25' },
+  { label: 'Mezar −25', x: 310, y: 150, levelId: 'l25' },
+  { label: 'Altın −50', x: 160, y: 90, levelId: 'l50' },
+  { label: 'Mezar −50', x: 55, y: 145, levelId: 'l50' },
+]
 
 export default function LiveLocation({
   mineX,
   mineY,
+  levelId,
+  rooms = [],
+  geoAnchor,
   tracking,
   onTrackingChange,
   onPosition,
   trailLength,
+  onJumpPreset,
 }) {
   const [mapsInput, setMapsInput] = useState('')
   const [parseError, setParseError] = useState('')
   const [geoError, setGeoError] = useState('')
   const [accuracy, setAccuracy] = useState(null)
+  const [heading, setHeading] = useState(null)
   const [demo, setDemo] = useState(false)
   const watchRef = useRef(null)
   const demoRef = useRef(null)
   const demoIndex = useRef(0)
+  const demoPathRef = useRef([])
+  const onPositionRef = useRef(onPosition)
+  const geoAnchorRef = useRef(geoAnchor)
 
-  const geo = mineToLatLng(mineX, mineY)
+  onPositionRef.current = onPosition
+  geoAnchorRef.current = geoAnchor
+
+  const geo = mineToLatLng(mineX, mineY, geoAnchor)
   const embedSrc = googleMapsEmbedUrl(geo.lat, geo.lng)
 
   useEffect(() => {
@@ -37,6 +57,14 @@ export default function LiveLocation({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    if (!tracking) {
+      stopWatch()
+      stopDemo()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tracking])
 
   function stopWatch() {
     if (watchRef.current != null && navigator.geolocation) {
@@ -54,14 +82,15 @@ export default function LiveLocation({
   }
 
   function applyLatLng(lat, lng, meta = {}) {
-    const mine = latLngToMine(lat, lng)
-    onPosition({
+    const mine = latLngToMine(lat, lng, geoAnchorRef.current)
+    onPositionRef.current({
       x: mine.x,
       y: mine.y,
       lat,
       lng,
       accuracy: meta.accuracy ?? null,
       source: meta.source ?? 'maps',
+      levelId: meta.levelId,
     })
     if (meta.accuracy != null) setAccuracy(meta.accuracy)
   }
@@ -76,6 +105,9 @@ export default function LiveLocation({
       return
     }
     setParseError('')
+    stopWatch()
+    stopDemo()
+    onTrackingChange(false)
     applyLatLng(parsed.lat, parsed.lng, { source: 'google-maps' })
   }
 
@@ -89,7 +121,9 @@ export default function LiveLocation({
     onTrackingChange(true)
     watchRef.current = navigator.geolocation.watchPosition(
       (pos) => {
-        const { latitude, longitude, accuracy: acc } = pos.coords
+        const { latitude, longitude, accuracy: acc, heading: hdg } =
+          pos.coords
+        if (Number.isFinite(hdg)) setHeading(hdg)
         applyLatLng(latitude, longitude, {
           accuracy: acc,
           source: 'gps',
@@ -117,19 +151,26 @@ export default function LiveLocation({
   function startDemoWalk() {
     stopWatch()
     setGeoError('')
+    // Mevcut istasyon + kat üzerinden yol — başka yere zıplamaz
+    const path = buildDemoWalkPath(rooms, levelId, mineX, mineY)
+    demoPathRef.current = path
+    demoIndex.current = 0
     setDemo(true)
     onTrackingChange(true)
-    demoIndex.current = 0
+
     const step = () => {
-      const point = demoWalkPath[demoIndex.current % demoWalkPath.length]
-      const ll = mineToLatLng(point.x, point.y)
-      onPosition({
+      const route = demoPathRef.current
+      if (!route.length) return
+      const point = route[demoIndex.current % route.length]
+      const ll = mineToLatLng(point.x, point.y, geoAnchorRef.current)
+      onPositionRef.current({
         x: point.x,
         y: point.y,
         lat: ll.lat,
         lng: ll.lng,
         accuracy: 3,
         source: 'demo',
+        levelId,
       })
       setAccuracy(3)
       demoIndex.current += 1
@@ -143,9 +184,8 @@ export default function LiveLocation({
       <div className="panel-head">
         <h2>Canlı konum</h2>
         <p>
-          Google Maps koordinatı veya GPS ile yürüyün; kat planında odanın
-          neresinde olduğunuz güncellenir. Yeraltıda GPS zayıf olabilir — o
-          zaman demo yürüyüşü kullanın.
+          Google Maps veya GPS. Demo yürüyüş mevcut istasyondan, bu kattaki
+          odalar boyunca ilerler.
         </p>
       </div>
 
@@ -168,11 +208,27 @@ export default function LiveLocation({
 
       {geoError && <p className="live-error">{geoError}</p>}
       {demo && (
-        <p className="live-badge">Demo yürüyüş aktif — örnek galeri rotası</p>
+        <p className="live-badge">
+          Demo: bu kattaki odalar · başlangıç X {formatCoord(mineX)} Y{' '}
+          {formatCoord(mineY)}
+        </p>
       )}
       {tracking && !demo && (
         <p className="live-badge">GPS takibi açık · iz {trailLength} nokta</p>
       )}
+
+      <div className="preset-row">
+        {PRESETS.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            className="btn-ghost preset-btn"
+            onClick={() => onJumpPreset?.(p)}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
 
       <form className="maps-import" onSubmit={handleImport}>
         <label className="field">
@@ -212,8 +268,12 @@ export default function LiveLocation({
           <dd>{accuracy != null ? `±${Math.round(accuracy)} m` : '—'}</dd>
         </div>
         <div>
-          <dt>Referans</dt>
-          <dd>{geoAnchor.label}</dd>
+          <dt>Pusula</dt>
+          <dd>
+            {heading != null && Number.isFinite(heading)
+              ? `${Math.round(heading)}°`
+              : '—'}
+          </dd>
         </div>
       </dl>
 

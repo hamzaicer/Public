@@ -7,22 +7,18 @@ export const geoAnchor = {
   label: 'Kuyu ağzı / saha referansı',
   originLat: 41.45612,
   originLng: 31.78945,
-  originMineX: 40,
+  originMineX: 35,
   originMineY: 130,
 }
 
-/** Demo yürüyüş yolu (maden grid metre) — GPS yokken kat planında dolaşma. */
+/** Demo yürüyüş yolu (maden grid metre) — Kat −10 m galerileri. */
 export const demoWalkPath = [
-  { x: 30, y: 130 },
+  { x: 35, y: 130 },
   { x: 80, y: 130 },
   { x: 150, y: 130 },
-  { x: 200, y: 130 },
-  { x: 250, y: 120 },
-  { x: 280, y: 110 },
-  { x: 300, y: 130 },
-  { x: 260, y: 160 },
-  { x: 220, y: 165 },
+  { x: 190, y: 130 },
   { x: 100, y: 180 },
   { x: 100, y: 160 },
   { x: 100, y: 130 },
+  { x: 60, y: 130 },
 ]

@@ -34,6 +34,72 @@ export function formatCoord(n) {
   return n.toFixed(1)
 }
 
+/**
+ * Demo yürüyüş: mevcut istasyondan başlar, seçili kattaki odaları dolaşır.
+ * Sabit başka kata zıplamaz.
+ */
+export function buildDemoWalkPath(rooms, levelId, startX, startY) {
+  const start = {
+    x: Number(startX),
+    y: Number(startY),
+  }
+  if (!Number.isFinite(start.x) || !Number.isFinite(start.y)) {
+    return [{ x: 150, y: 130 }]
+  }
+
+  const levelRooms = (rooms || []).filter((r) => r.levelId === levelId)
+  const points = [{ x: start.x, y: start.y }]
+
+  if (!levelRooms.length) {
+    const ring = [
+      [20, 0],
+      [20, 20],
+      [0, 20],
+      [-20, 20],
+      [-20, 0],
+      [-20, -15],
+      [0, -15],
+      [15, -8],
+      [0, 0],
+    ]
+    for (const [dx, dy] of ring) {
+      points.push({ x: start.x + dx, y: start.y + dy })
+    }
+    return points
+  }
+
+  const stops = levelRooms.map((room) => {
+    const c = centroid(room.points)
+    return { x: c.x, y: c.y, id: room.id, kind: room.kind }
+  })
+
+  let cur = { ...start }
+  const remaining = [...stops]
+  while (remaining.length) {
+    remaining.sort(
+      (a, b) => distance(cur.x, cur.y, a.x, a.y) - distance(cur.x, cur.y, b.x, b.y),
+    )
+    const next = remaining.shift()
+    const mid = {
+      x: (cur.x + next.x) / 2,
+      y: (cur.y + next.y) / 2,
+    }
+    points.push(mid)
+    points.push({ x: next.x, y: next.y })
+    cur = next
+  }
+
+  points.push({
+    x: (cur.x + start.x) / 2,
+    y: (cur.y + start.y) / 2,
+  })
+  points.push({ x: start.x, y: start.y })
+  return points.map((p) => ({
+    x: Number(p.x.toFixed(1)),
+    y: Number(p.y.toFixed(1)),
+  }))
+}
+
 /** Oda sınır kutusuna göre yön + merkeze mesafe. */
 export function describeRoomPosition(x, y, room) {
   if (!room) return null
@@ -65,10 +131,37 @@ export function describeRoomPosition(x, y, room) {
   }
 }
 
+/** Noktadaki yoğunluk (0–1) — zone merkezine mesafeye göre. */
+export function sampleDensity(x, y, zones) {
+  let best = null
+  for (const z of zones) {
+    const d = distance(x, y, z.x, z.y)
+    if (d > z.radius) continue
+    const t = 1 - d / z.radius
+    const value = z.intensity * t * t
+    if (!best || value > best.value) {
+      best = { ...z, value, distance: d }
+    }
+  }
+  return best
+}
+
 /**
- * Probe a mine level at (x,y): containing room + nearby deposits.
+ * Probe: oda, damar, kapı, mezar, yoğunluk.
  */
-export function probeAt(x, y, levelId, rooms, deposits, radius = 45) {
+export function probeAt(
+  x,
+  y,
+  levelId,
+  rooms,
+  deposits,
+  {
+    portals = [],
+    tombs = [],
+    densityZones = [],
+    radius = 45,
+  } = {},
+) {
   const levelRooms = rooms.filter((r) => r.levelId === levelId)
   const room = levelRooms.find((r) => pointInPolygon(x, y, r.points)) ?? null
 
@@ -78,8 +171,31 @@ export function probeAt(x, y, levelId, rooms, deposits, radius = 45) {
     .filter((d) => d.distance <= radius)
     .sort((a, b) => a.distance - b.distance)
 
+  const nearbyPortals = portals
+    .filter((p) => p.levelId === levelId)
+    .map((p) => ({ ...p, distance: distance(x, y, p.x, p.y) }))
+    .filter((p) => p.distance <= radius)
+    .sort((a, b) => a.distance - b.distance)
+
+  const nearbyTombs = tombs
+    .filter((t) => t.levelId === levelId)
+    .map((t) => ({ ...t, distance: distance(x, y, t.x, t.y) }))
+    .filter((t) => t.distance <= radius * 1.2)
+    .sort((a, b) => a.distance - b.distance)
+
+  const levelZones = densityZones.filter((z) => z.levelId === levelId)
+  const density = sampleDensity(x, y, levelZones)
+
   const inRock = !room
   const roomPosition = room ? describeRoomPosition(x, y, room) : null
+
+  const closeTomb = nearbyTombs[0] && nearbyTombs[0].distance <= 18
+
+  let status = 'rock'
+  if (room && closeTomb) status = 'room-tomb'
+  else if (room && nearby.length) status = 'room-mineral'
+  else if (room) status = 'room-empty'
+  else if (nearby.length) status = 'rock-mineral'
 
   return {
     x,
@@ -88,13 +204,10 @@ export function probeAt(x, y, levelId, rooms, deposits, radius = 45) {
     room,
     roomPosition,
     nearby,
+    nearbyPortals,
+    nearbyTombs,
+    density,
     inRock,
-    status: room
-      ? nearby.length
-        ? 'room-mineral'
-        : 'room-empty'
-      : nearby.length
-        ? 'rock-mineral'
-        : 'rock',
+    status,
   }
 }
