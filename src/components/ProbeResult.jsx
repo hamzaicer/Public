@@ -1,5 +1,6 @@
 import { mineralMeta } from '../data/mine.js'
 import { formatCoord } from '../lib/geometry.js'
+import { formatLatLng, mineToLatLng } from '../lib/geo.js'
 
 const STATUS_COPY = {
   'room-mineral': 'Oda içinde — yakında cevher var',
@@ -8,29 +9,32 @@ const STATUS_COPY = {
   rock: 'Kaya / boş alan — oda veya damar yok',
 }
 
-export default function ProbeResult({ probe, levelLabel }) {
+export default function ProbeResult({ probe, levelLabel, live }) {
   if (!probe) {
     return (
       <aside className="result-panel result-empty">
         <h2>Sonuç</h2>
         <p>
-          Haritadan bir nokta seçin veya koordinat girip sorgulayın. Oda
-          şekilleri ve damarlar burada listelenir.
+          Haritadan bir nokta seçin, Google Maps koordinatı çekin veya GPS ile
+          yürüyün. Oda içi konum burada güncellenir.
         </p>
       </aside>
     )
   }
 
   const room = probe.room
+  const wgs = mineToLatLng(probe.x, probe.y)
+  const roomPos = probe.roomPosition
 
   return (
     <aside className="result-panel">
       <h2>Sonuç</h2>
+      {live && <p className="live-badge">Canlı takip</p>}
       <p className="result-status">{STATUS_COPY[probe.status]}</p>
 
       <dl className="result-meta">
         <div>
-          <dt>Koordinat</dt>
+          <dt>Maden X / Y</dt>
           <dd>
             <code>
               {formatCoord(probe.x)}, {formatCoord(probe.y)}
@@ -41,12 +45,27 @@ export default function ProbeResult({ probe, levelLabel }) {
           <dt>Kat</dt>
           <dd>{levelLabel}</dd>
         </div>
+        <div>
+          <dt>Google Maps</dt>
+          <dd>
+            <code>{formatLatLng(wgs.lat, wgs.lng)}</code>
+          </dd>
+        </div>
       </dl>
 
       {room ? (
         <div className="result-block">
-          <h3>Oda / galeri</h3>
+          <h3>Oda / galeri konumu</h3>
           <p className="result-room-name">{room.name}</p>
+          {roomPos && (
+            <>
+              <p className="result-room-kind">
+                Odanın <strong>{roomPos.sector}</strong> tarafı · merkeze{' '}
+                {roomPos.distToCenter.toFixed(1)} m
+              </p>
+              <p className="result-room-kind">{roomPos.label}</p>
+            </>
+          )}
           <p className="result-room-kind">
             {room.kind === 'chamber'
               ? 'Salon / oda'
@@ -65,6 +84,14 @@ export default function ProbeResult({ probe, levelLabel }) {
                 .join(' ')
                 .concat(' Z')}
               fill="rgba(240, 180, 41, 0.25)"
+              stroke="#f0b429"
+              strokeWidth="2"
+            />
+            <circle
+              cx={probe.x}
+              cy={probe.y}
+              r="4"
+              fill="#f3ebe0"
               stroke="#f0b429"
               strokeWidth="2"
             />
