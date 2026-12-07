@@ -256,36 +256,35 @@ export default function UndergroundView({
       }
       if (cleaned.length < 2) return
       const curve = new THREE.CatmullRomCurve3(cleaned)
-      const mat = new THREE.MeshStandardMaterial({
-        color: 0xffc94a,
-        emissive: 0xf0b429,
-        emissiveIntensity: 1.2,
-        roughness: 0.25,
-        metalness: 0.15,
+      // BasicMaterial: sahnede her zaman parlak sarı (ışıktan bağımsız)
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffcc33,
+        transparent: true,
+        opacity: 0.95,
       })
       const tube = new THREE.Mesh(
         new THREE.TubeGeometry(
           curve,
           Math.min(128, cleaned.length * 10),
-          0.11,
+          0.18,
           8,
           false,
         ),
         mat,
       )
       root.add(tube)
-      for (let i = 0; i < cleaned.length; i += Math.max(1, Math.floor(cleaned.length / 8))) {
+      for (let i = 0; i < cleaned.length; i += 1) {
         const bead = new THREE.Mesh(
-          new THREE.SphereGeometry(0.16, 10, 10),
+          new THREE.SphereGeometry(0.22, 10, 10),
           mat,
         )
         bead.position.copy(cleaned[i])
-        bead.position.y = 0.16
+        bead.position.y = 0.22
         root.add(bead)
       }
-      const glow = new THREE.PointLight(0xf0b429, 1.4, 8)
+      const glow = new THREE.PointLight(0xffcc33, 2.2, 10)
       glow.position.copy(cleaned[cleaned.length - 1])
-      glow.position.y = 0.5
+      glow.position.y = 0.6
       root.add(glow)
     }
 
