@@ -7,6 +7,7 @@ import LiveLocation from './components/LiveLocation.jsx'
 import SiteSettings from './components/SiteSettings.jsx'
 import MineEditor from './components/MineEditor.jsx'
 import DepthSection from './components/DepthSection.jsx'
+import UndergroundView from './components/UndergroundView.jsx'
 import AlertBanner from './components/AlertBanner.jsx'
 import { levels, mineMeta, mineralMeta } from './data/mine.js'
 import { geoAnchor as defaultAnchor } from './data/geo.js'
@@ -279,6 +280,12 @@ export default function App() {
           levelId={levelId}
           x={x}
           depth={depth}
+        />
+
+        <UndergroundView
+          probe={probe}
+          depth={depth}
+          levelLabel={levelLabel}
         />
 
         <div className="workspace-grid">
