@@ -88,7 +88,7 @@ export default function SurfaceOrePanel({ deposits, tombs }) {
 
       {tombRows.length > 0 && (
         <div className="result-block">
-          <h3>Mezarlar</h3>
+          <h3>Lahit / mezarlar</h3>
           <ul className="surface-ore-list">
             {tombRows.map((t) => (
               <li key={t.id}>

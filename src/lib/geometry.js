@@ -34,6 +34,72 @@ export function formatCoord(n) {
   return n.toFixed(1)
 }
 
+/**
+ * Demo yürüyüş: mevcut istasyondan başlar, seçili kattaki odaları dolaşır.
+ * Sabit başka kata zıplamaz.
+ */
+export function buildDemoWalkPath(rooms, levelId, startX, startY) {
+  const start = {
+    x: Number(startX),
+    y: Number(startY),
+  }
+  if (!Number.isFinite(start.x) || !Number.isFinite(start.y)) {
+    return [{ x: 150, y: 130 }]
+  }
+
+  const levelRooms = (rooms || []).filter((r) => r.levelId === levelId)
+  const points = [{ x: start.x, y: start.y }]
+
+  if (!levelRooms.length) {
+    const ring = [
+      [20, 0],
+      [20, 20],
+      [0, 20],
+      [-20, 20],
+      [-20, 0],
+      [-20, -15],
+      [0, -15],
+      [15, -8],
+      [0, 0],
+    ]
+    for (const [dx, dy] of ring) {
+      points.push({ x: start.x + dx, y: start.y + dy })
+    }
+    return points
+  }
+
+  const stops = levelRooms.map((room) => {
+    const c = centroid(room.points)
+    return { x: c.x, y: c.y, id: room.id, kind: room.kind }
+  })
+
+  let cur = { ...start }
+  const remaining = [...stops]
+  while (remaining.length) {
+    remaining.sort(
+      (a, b) => distance(cur.x, cur.y, a.x, a.y) - distance(cur.x, cur.y, b.x, b.y),
+    )
+    const next = remaining.shift()
+    const mid = {
+      x: (cur.x + next.x) / 2,
+      y: (cur.y + next.y) / 2,
+    }
+    points.push(mid)
+    points.push({ x: next.x, y: next.y })
+    cur = next
+  }
+
+  points.push({
+    x: (cur.x + start.x) / 2,
+    y: (cur.y + start.y) / 2,
+  })
+  points.push({ x: start.x, y: start.y })
+  return points.map((p) => ({
+    x: Number(p.x.toFixed(1)),
+    y: Number(p.y.toFixed(1)),
+  }))
+}
+
 /** Oda sınır kutusuna göre yön + merkeze mesafe. */
 export function describeRoomPosition(x, y, room) {
   if (!room) return null

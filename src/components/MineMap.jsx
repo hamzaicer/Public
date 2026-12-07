@@ -351,25 +351,23 @@ export default function MineMap({
         {tombs.map((t) => (
           <g key={t.id} transform={`translate(${t.x} ${t.y})`} className="tomb-mark">
             <rect
-              x="-7"
-              y="-4"
-              width="14"
-              height="8"
+              x="-12"
+              y="-5"
+              width="24"
+              height="10"
               rx="1"
-              fill="rgba(120,130,145,0.7)"
-              stroke="#a8b4c0"
-              strokeWidth="1.4"
+              fill="rgba(110,120,135,0.85)"
+              stroke="#c5ced8"
+              strokeWidth="1.5"
             />
-            <line
-              x1="0"
-              y1="-12"
-              x2="0"
-              y2="-4"
-              stroke="#c8d0d8"
-              strokeWidth="2"
+            <polyline
+              points="-12,-5 0,-12 12,-5"
+              fill="rgba(160,170,182,0.9)"
+              stroke="#d0d8e0"
+              strokeWidth="1.2"
             />
             <text y="-16" textAnchor="middle" className="deposit-label">
-              mezar
+              lahit
             </text>
           </g>
         ))}

@@ -178,7 +178,7 @@ export default function App() {
     prevRoomId.current = nowId
   }
 
-  function runProbe(px = x, py = y, lid = levelId) {
+  function runProbe(px = x, py = y, lid = levelId, { urgent = false } = {}) {
     if (!Number.isFinite(px) || !Number.isFinite(py)) return
     const result = probeAt(px, py, lid, rooms, deposits, {
       portals,
@@ -192,7 +192,9 @@ export default function App() {
       pushAlert('enter', `Mezar yakında: ${t.name}`)
     }
     prevNearTomb.current = nearTomb
-    startTransition(() => setProbe(result))
+    // Canlı izlemede geçiş gecikmesi olmasın — tüm paneller aynı anda
+    if (urgent) setProbe(result)
+    else startTransition(() => setProbe(result))
   }
 
   useEffect(() => {
@@ -284,15 +286,18 @@ export default function App() {
     setSyncGen((n) => n + 1)
   }
 
-  function handleLivePosition({ x: px, y: py, source }) {
+  function handleLivePosition({ x: px, y: py, source, levelId: lid }) {
     // GPS / demo yalnızca takip açıkken konum değiştirir
     if (source === 'gps' || source === 'demo') {
       if (!trackingRef.current) return
-      setX(Number(px.toFixed(1)))
-      setY(Number(py.toFixed(1)))
-      runProbe(px, py, levelId)
-      setTrail((prev) => [...prev, { x: px, y: py }].slice(-TRAIL_MAX))
-      setSyncGen((n) => n + 1)
+      const nextX = Number(px.toFixed(1))
+      const nextY = Number(py.toFixed(1))
+      const nextLid = lid || levelId
+      setX(nextX)
+      setY(nextY)
+      if (lid && lid !== levelId) setLevelId(lid)
+      runProbe(nextX, nextY, nextLid, { urgent: true })
+      setTrail((prev) => [...prev, { x: nextX, y: nextY }].slice(-TRAIL_MAX))
       return
     }
     // Haritadan manuel çekim → kilitle
@@ -393,6 +398,7 @@ export default function App() {
                 setTracking(false)
                 setTrail([])
               }}
+              live={tracking}
               compact
             />
             <ProbeResult
@@ -473,6 +479,7 @@ export default function App() {
                   depth={depth}
                   levelLabel={levelLabel}
                   walkMode={walkMode}
+                  trail={trail}
                   syncGen={syncGen}
                   active={tab === 'yeralti'}
                 />
@@ -510,6 +517,8 @@ export default function App() {
               <LiveLocation
                 mineX={x}
                 mineY={y}
+                levelId={levelId}
+                rooms={rooms}
                 geoAnchor={geoAnchor}
                 tracking={tracking}
                 onTrackingChange={handleTrackingChange}

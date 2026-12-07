@@ -6,18 +6,27 @@ import { formatCoord } from '../lib/geometry.js'
 
 /**
  * Koordinata bağlı 3D yeraltı galerisi (Three.js).
- * Yoğunluk duvarı, kapı giriş/çıkış, mezar işaretleri.
+ * Lahit mezar, yürüyüş izi, yoğunluk / kapı.
  */
 export default function UndergroundView({
   probe,
   depth = 0,
   levelLabel,
   walkMode = false,
+  trail = [],
   syncGen = 0,
   active = true,
 }) {
   const mountRef = useRef(null)
   const walkRef = useRef({ fwd: 0, strafe: 0 })
+  const trailKey = useMemo(
+    () =>
+      trail
+        .slice(-40)
+        .map((p) => `${p.x},${p.y}`)
+        .join('|'),
+    [trail],
+  )
 
   const kind = useMemo(() => {
     if (!probe) return 'empty'
@@ -171,72 +180,140 @@ export default function UndergroundView({
       pulseLights.push({ light: doorLight, base: 1.2 })
     }
 
-    /** Mezar — taş sanduka + haç + soğuk mavi ışıma (altın damarından farklı). */
-    function addTomb(x = 1.6, z = -2.8) {
+    /** Arkeolojik lahit — uzun sanduka + üçgen kapak + kabartma. */
+    function addTomb(x = 1.8, z = -2.2) {
       const stone = new THREE.MeshStandardMaterial({
-        color: 0x5a626c,
-        roughness: 0.92,
-        metalness: 0.08,
+        color: 0x6e747c,
+        roughness: 0.94,
+        metalness: 0.06,
         flatShading: true,
       })
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.32, 0.75), stone)
-      base.position.set(x, 0.22, z)
-      root.add(base)
-      const lid = new THREE.Mesh(
-        new THREE.BoxGeometry(1.45, 0.16, 0.7),
+      const lidMat = new THREE.MeshStandardMaterial({
+        color: 0x8a919a,
+        roughness: 0.85,
+        metalness: 0.12,
+        flatShading: true,
+        emissive: 0x1a2430,
+        emissiveIntensity: 0.25,
+      })
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.18, 1.1), stone)
+      plinth.position.set(x, 0.1, z)
+      root.add(plinth)
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.55, 0.95), stone)
+      body.position.set(x, 0.45, z)
+      root.add(body)
+      const lidL = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.12, 0.55), lidMat)
+      lidL.position.set(x, 0.82, z - 0.18)
+      lidL.rotation.x = 0.45
+      root.add(lidL)
+      const lidR = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.12, 0.55), lidMat)
+      lidR.position.set(x, 0.82, z + 0.18)
+      lidR.rotation.x = -0.45
+      root.add(lidR)
+      const ridge = new THREE.Mesh(
+        new THREE.BoxGeometry(2.28, 0.08, 0.1),
+        lidMat,
+      )
+      ridge.position.set(x, 0.98, z)
+      root.add(ridge)
+      const relief = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.28, 0.06),
         new THREE.MeshStandardMaterial({
-          color: 0x6a727c,
-          roughness: 0.88,
-          metalness: 0.1,
-          flatShading: true,
+          color: 0x9aa3ae,
+          emissive: 0x334455,
+          emissiveIntensity: 0.4,
+          roughness: 0.55,
         }),
       )
-      lid.position.set(x, 0.48, z)
-      root.add(lid)
-      const upright = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 1.05, 0.1),
-        new THREE.MeshStandardMaterial({
-          color: 0xb0bcc8,
-          emissive: 0x223344,
-          emissiveIntensity: 0.55,
-          roughness: 0.45,
-        }),
-      )
-      upright.position.set(x, 1.05, z - 0.28)
-      root.add(upright)
-      const crossbar = new THREE.Mesh(
-        new THREE.BoxGeometry(0.55, 0.12, 0.1),
-        upright.material,
-      )
-      crossbar.position.set(x, 1.35, z - 0.28)
-      root.add(crossbar)
-      const cold = new THREE.PointLight(0x6a9ccc, 1.6, 5.5)
-      cold.position.set(x, 1.35, z)
+      relief.position.set(x, 0.48, z + 0.48)
+      root.add(relief)
+      const cold = new THREE.PointLight(0x7aa8c8, 1.8, 6)
+      cold.position.set(x, 1.2, z)
       root.add(cold)
-      pulseLights.push({ light: cold, base: 1.6, phase: 1.7 })
+      pulseLights.push({ light: cold, base: 1.8, phase: 1.55 })
+    }
+
+    /** Yürüyüş izi — maden grid → sahne (istasyon orijin). */
+    function addWalkTrail(points) {
+      if (!points || points.length < 2 || !probe) return
+      const originX = probe.x
+      const originY = probe.y
+      const scale = 0.12
+      const vecs = []
+      for (const p of points) {
+        const vx = (p.x - originX) * scale
+        const vz = -(p.y - originY) * scale
+        if (!Number.isFinite(vx) || !Number.isFinite(vz)) continue
+        vecs.push(new THREE.Vector3(vx, 0.08, vz))
+      }
+      if (vecs.length < 2) return
+      // Çok yakın ardışık noktaları seyrelt
+      const cleaned = [vecs[0]]
+      for (let i = 1; i < vecs.length; i += 1) {
+        if (cleaned[cleaned.length - 1].distanceTo(vecs[i]) > 0.05) {
+          cleaned.push(vecs[i])
+        }
+      }
+      if (cleaned.length < 2) return
+      const curve = new THREE.CatmullRomCurve3(cleaned)
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xffc94a,
+        emissive: 0xf0b429,
+        emissiveIntensity: 1.2,
+        roughness: 0.25,
+        metalness: 0.15,
+      })
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(
+          curve,
+          Math.min(128, cleaned.length * 10),
+          0.11,
+          8,
+          false,
+        ),
+        mat,
+      )
+      root.add(tube)
+      for (let i = 0; i < cleaned.length; i += Math.max(1, Math.floor(cleaned.length / 8))) {
+        const bead = new THREE.Mesh(
+          new THREE.SphereGeometry(0.16, 10, 10),
+          mat,
+        )
+        bead.position.copy(cleaned[i])
+        bead.position.y = 0.16
+        root.add(bead)
+      }
+      const glow = new THREE.PointLight(0xf0b429, 1.4, 8)
+      glow.position.copy(cleaned[cleaned.length - 1])
+      glow.position.y = 0.5
+      root.add(glow)
     }
 
     if (kind === 'gallery') {
+      const tunnelLen = walkMode || trail.length > 2 ? 28 : 18
       const shellMat = rockMat.clone()
       shellMat.side = THREE.BackSide
       const shell = new THREE.Mesh(
-        new THREE.BoxGeometry(5.2, 3.0, 18),
+        new THREE.BoxGeometry(5.4, 3.1, tunnelLen),
         shellMat,
       )
-      shell.position.set(0, 1.5, -5)
+      shell.position.set(0, 1.55, 2 - tunnelLen / 2)
       root.add(shell)
-      for (let i = 0; i < 5; i += 1) {
+      const ribs = Math.ceil(tunnelLen / 3)
+      for (let i = 0; i < ribs; i += 1) {
         const z = 1.2 - i * 3.0
-        box(5.0, 0.14, 0.18, 0, 2.85, z, darkRock)
-        box(0.18, 2.8, 0.18, -2.4, 1.45, z, darkRock)
-        box(0.18, 2.8, 0.18, 2.4, 1.45, z, darkRock)
+        box(5.2, 0.14, 0.18, 0, 2.95, z, darkRock)
+        box(0.18, 2.9, 0.18, -2.5, 1.5, z, darkRock)
+        box(0.18, 2.9, 0.18, 2.5, 1.5, z, darkRock)
       }
+      // Zemin şerit — yürüyüş yönü
+      box(1.2, 0.04, tunnelLen - 2, 0, 0.04, 2 - tunnelLen / 2, darkRock)
       camera.position.set(0, 1.5, 2.4)
       controls.target.set(0, 1.45, -4)
       controls.minDistance = 0.4
-      controls.maxDistance = 4
-      controls.minAzimuthAngle = -0.55
-      controls.maxAzimuthAngle = 0.55
+      controls.maxDistance = walkMode ? 8 : 4
+      controls.minAzimuthAngle = walkMode ? -1.2 : -0.55
+      controls.maxAzimuthAngle = walkMode ? 1.2 : 0.55
       controls.maxPolarAngle = Math.PI * 0.58
       controls.minPolarAngle = Math.PI * 0.38
       controls.update()
@@ -316,10 +393,13 @@ export default function UndergroundView({
       fill.position.set(-2, 1.5, 2)
     }
 
+    const tombClose =
+      hasTomb && (probe.nearbyTombs?.[0]?.distance ?? 99) < 22
     const densityStrong = (probe.density?.value || 0) >= 0.2
-    if (densitySide && densityType && densityStrong) {
+    // Lahit yakınken altın duvarı üstüne binmesin
+    if (!tombClose && densitySide && densityType && densityStrong) {
       addDensityWall(densitySide, densityType, probe.density.value)
-    } else if (!hasTomb && sector && nearbyTypes.size) {
+    } else if (!tombClose && !hasTomb && sector && nearbyTypes.size) {
       const t = nearbyTypes.has('gold')
         ? 'gold'
         : nearbyTypes.has('silver')
@@ -329,8 +409,11 @@ export default function UndergroundView({
     }
 
     if (hasTomb) {
-      // Mezar sahnenin sağ önünde — yoğunluk duvarından ayrı, kendini belli eder
-      addTomb(1.9, -1.8)
+      addTomb(tombClose ? 0.2 : 2.0, tombClose ? -1.4 : -2.0)
+    }
+
+    if (trail.length >= 2) {
+      addWalkTrail(trail.slice(-48))
     }
 
     function addVein(color, x, y, z, rotZ) {
@@ -441,8 +524,8 @@ export default function UndergroundView({
         camera.position.addScaledVector(dir, walkRef.current.fwd * speed)
         camera.position.addScaledVector(right, walkRef.current.strafe * speed)
         camera.position.y = Math.max(1.2, Math.min(2.4, camera.position.y))
-        camera.position.x = Math.max(-2.2, Math.min(2.2, camera.position.x))
-        camera.position.z = Math.max(-8, Math.min(3.5, camera.position.z))
+        camera.position.x = Math.max(-2.4, Math.min(2.4, camera.position.x))
+        camera.position.z = Math.max(-22, Math.min(3.5, camera.position.z))
         controls.target.copy(camera.position).add(dir.multiplyScalar(2))
       }
 
@@ -481,6 +564,7 @@ export default function UndergroundView({
     hasTomb,
     hasPortal,
     syncGen,
+    trailKey,
   ])
 
   useEffect(() => {
@@ -528,7 +612,12 @@ export default function UndergroundView({
       </div>
       {walkMode && (
         <p className="live-badge ug-walk-hint">
-          Yürüme açık · W A S D / ok tuşları
+          Yürüme açık · W A S D · sarı iz = yürüyüş yolu
+        </p>
+      )}
+      {trail.length > 1 && (
+        <p className="live-badge ug-walk-hint">
+          İz {trail.length} nokta · 3D’de lahit ve yol görünür
         </p>
       )}
 

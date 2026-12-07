@@ -338,7 +338,7 @@ export default function DepthSection({
               strokeWidth="0.8"
             />
             <text y="-6" textAnchor="middle" className="depth-label">
-              mezar
+              lahit
             </text>
           </g>
         ))}

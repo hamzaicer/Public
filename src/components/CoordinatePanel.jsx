@@ -12,6 +12,7 @@ export default function CoordinatePanel({
   levels,
   onCommit,
   onHaltTracking,
+  live = false,
   compact = false,
 }) {
   const [draftX, setDraftX] = useState(x)
@@ -19,17 +20,16 @@ export default function CoordinatePanel({
   const [draftLevel, setDraftLevel] = useState(levelId)
   const editingRef = useRef(false)
 
-  // Harita / preset / kilit dışarıdan güncellerse taslağı senkronla
-  // (kullanıcı yazarken canlı takip ezmesin)
+  // Canlı takipte her zaman senkron; yazarken yalnızca elle düzenlemede kilitle
   useEffect(() => {
-    if (!editingRef.current) setDraftX(x)
-  }, [x])
+    if (live || !editingRef.current) setDraftX(x)
+  }, [x, live])
   useEffect(() => {
-    if (!editingRef.current) setDraftY(y)
-  }, [y])
+    if (live || !editingRef.current) setDraftY(y)
+  }, [y, live])
   useEffect(() => {
-    if (!editingRef.current) setDraftLevel(levelId)
-  }, [levelId])
+    if (live || !editingRef.current) setDraftLevel(levelId)
+  }, [levelId, live])
 
   function beginEdit() {
     editingRef.current = true

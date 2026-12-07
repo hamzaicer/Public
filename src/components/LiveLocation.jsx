@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { demoWalkPath } from '../data/geo.js'
 import {
   formatLatLng,
   googleMapsEmbedUrl,
@@ -8,7 +7,7 @@ import {
   mineToLatLng,
   parseMapsInput,
 } from '../lib/geo.js'
-import { formatCoord } from '../lib/geometry.js'
+import { buildDemoWalkPath, formatCoord } from '../lib/geometry.js'
 
 const PRESETS = [
   { label: 'Kuyu ağzı', x: 35, y: 130, levelId: 'l0' },
@@ -23,6 +22,8 @@ const PRESETS = [
 export default function LiveLocation({
   mineX,
   mineY,
+  levelId,
+  rooms = [],
   geoAnchor,
   tracking,
   onTrackingChange,
@@ -39,6 +40,12 @@ export default function LiveLocation({
   const watchRef = useRef(null)
   const demoRef = useRef(null)
   const demoIndex = useRef(0)
+  const demoPathRef = useRef([])
+  const onPositionRef = useRef(onPosition)
+  const geoAnchorRef = useRef(geoAnchor)
+
+  onPositionRef.current = onPosition
+  geoAnchorRef.current = geoAnchor
 
   const geo = mineToLatLng(mineX, mineY, geoAnchor)
   const embedSrc = googleMapsEmbedUrl(geo.lat, geo.lng)
@@ -51,7 +58,6 @@ export default function LiveLocation({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // App kilitleyince (sorgula / harita tık) tracking=false → yerel izlemeyi kes
   useEffect(() => {
     if (!tracking) {
       stopWatch()
@@ -76,14 +82,15 @@ export default function LiveLocation({
   }
 
   function applyLatLng(lat, lng, meta = {}) {
-    const mine = latLngToMine(lat, lng, geoAnchor)
-    onPosition({
+    const mine = latLngToMine(lat, lng, geoAnchorRef.current)
+    onPositionRef.current({
       x: mine.x,
       y: mine.y,
       lat,
       lng,
       accuracy: meta.accuracy ?? null,
       source: meta.source ?? 'maps',
+      levelId: meta.levelId,
     })
     if (meta.accuracy != null) setAccuracy(meta.accuracy)
   }
@@ -144,19 +151,26 @@ export default function LiveLocation({
   function startDemoWalk() {
     stopWatch()
     setGeoError('')
+    // Mevcut istasyon + kat üzerinden yol — başka yere zıplamaz
+    const path = buildDemoWalkPath(rooms, levelId, mineX, mineY)
+    demoPathRef.current = path
+    demoIndex.current = 0
     setDemo(true)
     onTrackingChange(true)
-    demoIndex.current = 0
+
     const step = () => {
-      const point = demoWalkPath[demoIndex.current % demoWalkPath.length]
-      const ll = mineToLatLng(point.x, point.y, geoAnchor)
-      onPosition({
+      const route = demoPathRef.current
+      if (!route.length) return
+      const point = route[demoIndex.current % route.length]
+      const ll = mineToLatLng(point.x, point.y, geoAnchorRef.current)
+      onPositionRef.current({
         x: point.x,
         y: point.y,
         lat: ll.lat,
         lng: ll.lng,
         accuracy: 3,
         source: 'demo',
+        levelId,
       })
       setAccuracy(3)
       demoIndex.current += 1
@@ -170,9 +184,8 @@ export default function LiveLocation({
       <div className="panel-head">
         <h2>Canlı konum</h2>
         <p>
-          Google Maps koordinatı veya GPS ile yürüyün; kat planında odanın
-          neresinde olduğunuz güncellenir. Yeraltıda GPS zayıf olabilir — o
-          zaman demo yürüyüşü kullanın.
+          Google Maps veya GPS. Demo yürüyüş mevcut istasyondan, bu kattaki
+          odalar boyunca ilerler.
         </p>
       </div>
 
@@ -195,7 +208,10 @@ export default function LiveLocation({
 
       {geoError && <p className="live-error">{geoError}</p>}
       {demo && (
-        <p className="live-badge">Demo yürüyüş aktif — örnek galeri rotası</p>
+        <p className="live-badge">
+          Demo: bu kattaki odalar · başlangıç X {formatCoord(mineX)} Y{' '}
+          {formatCoord(mineY)}
+        </p>
       )}
       {tracking && !demo && (
         <p className="live-badge">GPS takibi açık · iz {trailLength} nokta</p>

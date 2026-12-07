@@ -4,7 +4,7 @@ import { formatLatLng, mineToLatLng } from '../lib/geo.js'
 
 const STATUS_COPY = {
   'room-mineral': 'Oda içinde — yakında cevher var',
-  'room-tomb': 'Oda içinde — mezar işaretlendi',
+  'room-tomb': 'Oda içinde — lahit / mezar işaretlendi',
   'room-empty': 'Oda içinde — bu noktada kayıtlı damar yok',
   'rock-mineral': 'Kaya kütlesi — yakında cevher izi',
   rock: 'Kaya / boş alan — oda veya damar yok',
@@ -151,13 +151,13 @@ export default function ProbeResult({
 
       {tombs.length > 0 && (
         <div className="result-block">
-          <h3>Mezar</h3>
+          <h3>Lahit / mezar</h3>
           <ul className="deposit-list">
             {tombs.map((t) => (
               <li key={t.id}>
                 <span className="swatch tomb-swatch" aria-hidden="true" />
                 <div>
-                  <strong>{t.name}</strong>
+                  <strong>Lahit — {t.name}</strong>
                   <span>
                     X {formatCoord(t.x)}, Y {formatCoord(t.y)} ·{' '}
                     {t.distance.toFixed(1)} m
