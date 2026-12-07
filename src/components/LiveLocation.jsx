@@ -47,9 +47,20 @@ export default function LiveLocation({
     return () => {
       stopWatch()
       stopDemo()
+      // Sekmeden çıkınca App’te “Canlı takip” takılı kalmasın
+      onTrackingChange(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // App kilitleyince (sorgula / harita tık) tracking=false → yerel izlemeyi kes
+  useEffect(() => {
+    if (!tracking) {
+      stopWatch()
+      stopDemo()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tracking])
 
   function stopWatch() {
     if (watchRef.current != null && navigator.geolocation) {
@@ -89,6 +100,9 @@ export default function LiveLocation({
       return
     }
     setParseError('')
+    stopWatch()
+    stopDemo()
+    onTrackingChange(false)
     applyLatLng(parsed.lat, parsed.lng, { source: 'google-maps' })
   }
 

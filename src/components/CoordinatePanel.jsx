@@ -1,19 +1,53 @@
+import { useEffect, useRef, useState } from 'react'
 import { formatCoord } from '../lib/geometry.js'
 
+/**
+ * Taslak X/Y: yazarken canlı konumu değiştirmez.
+ * Odaklanınca takip kesilir; “Konumu sorgula” ile kilitlenir.
+ */
 export default function CoordinatePanel({
   x,
   y,
   levelId,
   levels,
-  onXChange,
-  onYChange,
-  onLevelChange,
-  onProbe,
+  onCommit,
+  onHaltTracking,
   compact = false,
 }) {
+  const [draftX, setDraftX] = useState(x)
+  const [draftY, setDraftY] = useState(y)
+  const [draftLevel, setDraftLevel] = useState(levelId)
+  const editingRef = useRef(false)
+
+  // Harita / preset / kilit dışarıdan güncellerse taslağı senkronla
+  // (kullanıcı yazarken canlı takip ezmesin)
+  useEffect(() => {
+    if (!editingRef.current) setDraftX(x)
+  }, [x])
+  useEffect(() => {
+    if (!editingRef.current) setDraftY(y)
+  }, [y])
+  useEffect(() => {
+    if (!editingRef.current) setDraftLevel(levelId)
+  }, [levelId])
+
+  function beginEdit() {
+    editingRef.current = true
+    onHaltTracking?.()
+  }
+
+  function endEdit() {
+    editingRef.current = false
+  }
+
   function submit(event) {
     event.preventDefault()
-    onProbe()
+    const px = typeof draftX === 'number' ? draftX : parseFloat(draftX)
+    const py = typeof draftY === 'number' ? draftY : parseFloat(draftY)
+    if (!Number.isFinite(px) || !Number.isFinite(py)) return
+    editingRef.current = false
+    onHaltTracking?.()
+    onCommit?.(Number(px), Number(py), draftLevel)
   }
 
   return (
@@ -31,8 +65,13 @@ export default function CoordinatePanel({
       <label className="field">
         <span>Kat / derinlik</span>
         <select
-          value={levelId}
-          onChange={(e) => onLevelChange(e.target.value)}
+          value={draftLevel}
+          onFocus={beginEdit}
+          onBlur={endEdit}
+          onChange={(e) => {
+            beginEdit()
+            setDraftLevel(e.target.value)
+          }}
           aria-label="Maden katı"
         >
           {levels.map((level) => (
@@ -49,8 +88,14 @@ export default function CoordinatePanel({
           <input
             type="number"
             step="0.1"
-            value={Number.isFinite(x) ? x : ''}
-            onChange={(e) => onXChange(parseFloat(e.target.value))}
+            value={draftX === '' || !Number.isFinite(draftX) ? '' : draftX}
+            onFocus={beginEdit}
+            onBlur={endEdit}
+            onChange={(e) => {
+              beginEdit()
+              const v = e.target.value
+              setDraftX(v === '' ? '' : parseFloat(v))
+            }}
             placeholder="örn. 260"
             required
           />
@@ -60,8 +105,14 @@ export default function CoordinatePanel({
           <input
             type="number"
             step="0.1"
-            value={Number.isFinite(y) ? y : ''}
-            onChange={(e) => onYChange(parseFloat(e.target.value))}
+            value={draftY === '' || !Number.isFinite(draftY) ? '' : draftY}
+            onFocus={beginEdit}
+            onBlur={endEdit}
+            onChange={(e) => {
+              beginEdit()
+              const v = e.target.value
+              setDraftY(v === '' ? '' : parseFloat(v))
+            }}
             placeholder="örn. 120"
             required
           />
@@ -73,7 +124,7 @@ export default function CoordinatePanel({
       </button>
 
       <p className="coord-readout" aria-live="polite">
-        Seçili nokta:{' '}
+        Aktif konum:{' '}
         <code>
           X {formatCoord(x)} · Y {formatCoord(y)}
         </code>

@@ -53,6 +53,7 @@ export default function App() {
   const workspaceRef = useRef(null)
   const prevRoomId = useRef(null)
   const prevNearTomb = useRef(false)
+  const trackingRef = useRef(false)
   const [entered, setEntered] = useState(false)
   const [tab, setTab] = useState('plan')
   const [levelId, setLevelId] = useState(levels[1].id)
@@ -102,6 +103,10 @@ export default function App() {
   useEffect(() => {
     saveMineState(mine)
   }, [mine])
+
+  useEffect(() => {
+    trackingRef.current = tracking
+  }, [tracking])
 
   function patchMine(partial) {
     setMine((prev) => {
@@ -204,6 +209,23 @@ export default function App() {
     })
   }
 
+  /** Elle girilen / seçilen konum — canlı takibi keser, bu noktada kilitler. */
+  function lockToPosition(px, py, lid = levelId) {
+    if (!Number.isFinite(px) || !Number.isFinite(py)) return
+    const nextX = Number(px.toFixed(1))
+    const nextY = Number(py.toFixed(1))
+    trackingRef.current = false
+    setTracking(false)
+    setTrail([])
+    if (lid !== levelId) {
+      setLevelId(lid)
+      setDraftPoints([])
+    }
+    setX(nextX)
+    setY(nextY)
+    runProbe(nextX, nextY, lid)
+  }
+
   function handleMapClick(px, py) {
     if (editMode === 'draw-room') {
       setDraftPoints((prev) => [...prev, { x: px, y: py }])
@@ -247,12 +269,7 @@ export default function App() {
       return
     }
 
-    setX(Number(px.toFixed(1)))
-    setY(Number(py.toFixed(1)))
-    runProbe(px, py, levelId)
-    if (tracking) {
-      setTrail((prev) => [...prev, { x: px, y: py }].slice(-TRAIL_MAX))
-    }
+    lockToPosition(px, py, levelId)
   }
 
   function handleLevelChange(next) {
@@ -262,11 +279,18 @@ export default function App() {
     setDraftPoints([])
   }
 
-  function handleLivePosition({ x: px, y: py }) {
-    setX(Number(px.toFixed(1)))
-    setY(Number(py.toFixed(1)))
-    runProbe(px, py, levelId)
-    setTrail((prev) => [...prev, { x: px, y: py }].slice(-TRAIL_MAX))
+  function handleLivePosition({ x: px, y: py, source }) {
+    // GPS / demo yalnızca takip açıkken konum değiştirir
+    if (source === 'gps' || source === 'demo') {
+      if (!trackingRef.current) return
+      setX(Number(px.toFixed(1)))
+      setY(Number(py.toFixed(1)))
+      runProbe(px, py, levelId)
+      setTrail((prev) => [...prev, { x: px, y: py }].slice(-TRAIL_MAX))
+      return
+    }
+    // Haritadan manuel çekim → kilitle
+    lockToPosition(px, py, levelId)
   }
 
   function handleTrackingChange(active) {
@@ -345,12 +369,11 @@ export default function App() {
               y={y}
               levelId={levelId}
               levels={levels}
-              onXChange={setX}
-              onYChange={setY}
-              onLevelChange={handleLevelChange}
-              onProbe={() => {
-                runProbe()
-                if (tab === 'araclar' || tab === 'konum') setTab('yeralti')
+              onCommit={(px, py, lid) => lockToPosition(px, py, lid)}
+              onHaltTracking={() => {
+                trackingRef.current = false
+                setTracking(false)
+                setTrail([])
               }}
               compact
             />
@@ -459,10 +482,7 @@ export default function App() {
                 trailLength={trail.length}
                 onJumpPreset={(p) => {
                   const lid = p.levelId || levelId
-                  setLevelId(lid)
-                  setX(p.x)
-                  setY(p.y)
-                  runProbe(p.x, p.y, lid)
+                  lockToPosition(p.x, p.y, lid)
                   setTab('plan')
                 }}
               />
