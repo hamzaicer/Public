@@ -16,6 +16,7 @@ import SiteSettings from './components/SiteSettings.jsx'
 import MineEditor from './components/MineEditor.jsx'
 import DepthSection from './components/DepthSection.jsx'
 import SurfaceOrePanel from './components/SurfaceOrePanel.jsx'
+import GeolinkBar from './components/GeolinkBar.jsx'
 import AlertBanner from './components/AlertBanner.jsx'
 
 const UndergroundView = lazy(() => import('./components/UndergroundView.jsx'))
@@ -73,6 +74,8 @@ export default function App() {
   const [measureMode, setMeasureMode] = useState(false)
   const [measureMeters, setMeasureMeters] = useState(null)
   const [walkMode, setWalkMode] = useState(false)
+  const [syncGen, setSyncGen] = useState(0)
+  const [focusToken, setFocusToken] = useState(0)
 
   const { rooms, deposits, shafts, geoAnchor, targetRoomId } = mine
 
@@ -209,8 +212,8 @@ export default function App() {
     })
   }
 
-  /** Elle girilen / seçilen konum — canlı takibi keser, bu noktada kilitler. */
-  function lockToPosition(px, py, lid = levelId) {
+  /** Elle girilen / seçilen konum — canlı takibi keser; tüm görünümleri geolink eder. */
+  function lockToPosition(px, py, lid = levelId, { focusMap = true } = {}) {
     if (!Number.isFinite(px) || !Number.isFinite(py)) return
     const nextX = Number(px.toFixed(1))
     const nextY = Number(py.toFixed(1))
@@ -224,6 +227,8 @@ export default function App() {
     setX(nextX)
     setY(nextY)
     runProbe(nextX, nextY, lid)
+    setSyncGen((n) => n + 1)
+    if (focusMap) setFocusToken((n) => n + 1)
   }
 
   function handleMapClick(px, py) {
@@ -269,14 +274,14 @@ export default function App() {
       return
     }
 
-    lockToPosition(px, py, levelId)
+    lockToPosition(px, py, levelId, { focusMap: false })
   }
 
   function handleLevelChange(next) {
     setLevelId(next)
-    setProbe(null)
     setTrail([])
     setDraftPoints([])
+    setSyncGen((n) => n + 1)
   }
 
   function handleLivePosition({ x: px, y: py, source }) {
@@ -287,6 +292,7 @@ export default function App() {
       setY(Number(py.toFixed(1)))
       runProbe(px, py, levelId)
       setTrail((prev) => [...prev, { x: px, y: py }].slice(-TRAIL_MAX))
+      setSyncGen((n) => n + 1)
       return
     }
     // Haritadan manuel çekim → kilitle
@@ -362,6 +368,18 @@ export default function App() {
           ))}
         </nav>
 
+        <GeolinkBar
+          x={x}
+          y={y}
+          depth={depth}
+          levelLabel={levelLabel}
+          roomName={probe?.room?.name}
+          geoAnchor={geoAnchor}
+          syncGen={syncGen}
+          activeTab={tab}
+          onJump={setTab}
+        />
+
         <div className="workbench-grid">
           <aside className="workbench-side">
             <CoordinatePanel
@@ -388,90 +406,107 @@ export default function App() {
           </aside>
 
           <section className="workbench-main" aria-live="polite">
-            {tab === 'plan' && (
-              <>
-                <div className="pane-actions">
-                  <button
-                    type="button"
-                    className={
-                      measureMode ? 'btn-primary mode-btn' : 'btn-ghost mode-btn'
-                    }
-                    onClick={() => {
-                      setMeasureMode((v) => !v)
-                      setMeasureMeters(null)
-                      setEditMode('navigate')
-                    }}
-                  >
-                    Mesafe ölç
-                  </button>
-                </div>
-                <MineMap
-                  rooms={levelRooms}
-                  deposits={levelDeposits}
-                  shafts={shafts}
-                  portals={levelPortals}
-                  tombs={levelTombs}
-                  densityZones={levelDensity}
-                  probe={probe}
-                  onPick={handleMapClick}
-                  highlightedRoomId={probe?.room?.id}
-                  trail={trail}
-                  live={tracking}
-                  draftPoints={draftPoints}
-                  editMode={measureMode ? 'navigate' : editMode}
-                  measureMode={measureMode}
-                  onMeasureChange={setMeasureMeters}
-                />
-              </>
-            )}
-
-            {tab === 'yeralti' && (
-              <>
-                <div className="pane-actions">
-                  <button
-                    type="button"
-                    className={
-                      walkMode ? 'btn-primary mode-btn' : 'btn-ghost mode-btn'
-                    }
-                    onClick={() => setWalkMode((v) => !v)}
-                  >
-                    {walkMode ? 'Yürümeyi kapat' : '3D yürü'}
-                  </button>
-                </div>
-                <Suspense
-                  fallback={
-                    <div className="ug-placeholder">3D galeri yükleniyor…</div>
+            {/* Geolink: görünümler unmount olmaz — konum her yerde aynı istasyon */}
+            <div
+              className={tab === 'plan' ? 'view-pane' : 'view-pane view-pane-hidden'}
+              aria-hidden={tab !== 'plan'}
+            >
+              <div className="pane-actions">
+                <button
+                  type="button"
+                  className={
+                    measureMode ? 'btn-primary mode-btn' : 'btn-ghost mode-btn'
                   }
+                  onClick={() => {
+                    setMeasureMode((v) => !v)
+                    setMeasureMeters(null)
+                    setEditMode('navigate')
+                  }}
                 >
-                  <UndergroundView
-                    probe={probe}
-                    depth={depth}
-                    levelLabel={levelLabel}
-                    walkMode={walkMode}
-                  />
-                </Suspense>
-              </>
-            )}
+                  Mesafe ölç
+                </button>
+              </div>
+              <MineMap
+                rooms={levelRooms}
+                deposits={levelDeposits}
+                shafts={shafts}
+                portals={levelPortals}
+                tombs={levelTombs}
+                densityZones={levelDensity}
+                probe={probe}
+                onPick={handleMapClick}
+                highlightedRoomId={probe?.room?.id}
+                trail={trail}
+                live={tracking}
+                draftPoints={draftPoints}
+                editMode={measureMode ? 'navigate' : editMode}
+                measureMode={measureMode}
+                onMeasureChange={setMeasureMeters}
+                focusToken={focusToken}
+              />
+            </div>
 
-            {tab === 'kesit' && (
-              <>
-                <DepthSection
-                  levels={levels}
-                  rooms={rooms}
-                  deposits={deposits}
-                  shafts={shafts}
-                  tombs={tombs}
-                  portals={portals}
-                  levelId={levelId}
-                  x={x}
+            <div
+              className={
+                tab === 'yeralti' ? 'view-pane' : 'view-pane view-pane-hidden'
+              }
+              aria-hidden={tab !== 'yeralti'}
+            >
+              <div className="pane-actions">
+                <button
+                  type="button"
+                  className={
+                    walkMode ? 'btn-primary mode-btn' : 'btn-ghost mode-btn'
+                  }
+                  onClick={() => setWalkMode((v) => !v)}
+                >
+                  {walkMode ? 'Yürümeyi kapat' : '3D yürü'}
+                </button>
+              </div>
+              <Suspense
+                fallback={
+                  <div className="ug-placeholder">3D galeri yükleniyor…</div>
+                }
+              >
+                <UndergroundView
+                  probe={probe}
                   depth={depth}
-                  onSelectLevel={handleLevelChange}
+                  levelLabel={levelLabel}
+                  walkMode={walkMode}
+                  syncGen={syncGen}
+                  active={tab === 'yeralti'}
                 />
-                <SurfaceOrePanel deposits={deposits} tombs={tombs} />
-              </>
-            )}
+              </Suspense>
+            </div>
 
-            {tab === 'konum' && (
+            <div
+              className={
+                tab === 'kesit' ? 'view-pane' : 'view-pane view-pane-hidden'
+              }
+              aria-hidden={tab !== 'kesit'}
+            >
+              <DepthSection
+                levels={levels}
+                rooms={rooms}
+                deposits={deposits}
+                shafts={shafts}
+                tombs={tombs}
+                portals={portals}
+                levelId={levelId}
+                x={x}
+                depth={depth}
+                onSelectLevel={handleLevelChange}
+                focusToken={syncGen}
+              />
+              <SurfaceOrePanel deposits={deposits} tombs={tombs} />
+            </div>
+
+            <div
+              className={
+                tab === 'konum' ? 'view-pane' : 'view-pane view-pane-hidden'
+              }
+              aria-hidden={tab !== 'konum'}
+            >
               <LiveLocation
                 mineX={x}
                 mineY={y}
@@ -486,9 +521,14 @@ export default function App() {
                   setTab('plan')
                 }}
               />
-            )}
+            </div>
 
-            {tab === 'araclar' && (
+            <div
+              className={
+                tab === 'araclar' ? 'view-pane' : 'view-pane view-pane-hidden'
+              }
+              aria-hidden={tab !== 'araclar'}
+            >
               <div className="tools-grid tools-in-tab">
                 <SiteSettings
                   geoAnchor={geoAnchor}
@@ -558,7 +598,7 @@ export default function App() {
                   }}
                 />
               </div>
-            )}
+            </div>
           </section>
         </div>
       </main>

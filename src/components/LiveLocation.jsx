@@ -47,8 +47,6 @@ export default function LiveLocation({
     return () => {
       stopWatch()
       stopDemo()
-      // Sekmeden çıkınca App’te “Canlı takip” takılı kalmasın
-      onTrackingChange(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

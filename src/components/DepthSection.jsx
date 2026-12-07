@@ -16,6 +16,7 @@ export default function DepthSection({
   x,
   depth,
   onSelectLevel,
+  focusToken = 0,
 }) {
   const { minX, maxX } = mineMeta.bounds
   const zMax = mineMeta.depthRange.max // 0
@@ -360,8 +361,13 @@ export default function DepthSection({
           </g>
         ))}
 
-        {/* live / probe marker */}
-        <g transform={`translate(${sx(x)} ${sy(markerZ)})`}>
+        {/* live / probe marker — geolink istasyonu */}
+        <g
+          className="depth-station"
+          key={`st-${focusToken}`}
+          transform={`translate(${sx(x)} ${sy(markerZ)})`}
+        >
+          <circle r="10" fill="rgba(240,180,41,0.15)" stroke="none" />
           <circle r="7" fill="none" stroke="#f0b429" strokeWidth="1.5" />
           <circle r="2.5" fill="#f3ebe0" />
           <text y="16" textAnchor="middle" className="depth-label">

@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { centroid, distance } from '../lib/geometry.js'
 import { mineralMeta, mineMeta } from '../data/mine.js'
 
@@ -24,6 +24,7 @@ export default function MineMap({
   editMode = 'navigate',
   measureMode = false,
   onMeasureChange,
+  focusToken = 0,
 }) {
   const svgRef = useRef(null)
   const patternId = useId().replace(/:/g, '')
@@ -33,8 +34,20 @@ export default function MineMap({
   const padX = 36
   const padY = 22
   const [zoom, setZoom] = useState(1)
+  const [panX, setPanX] = useState(0)
+  const [panY, setPanY] = useState(0)
   const [measureA, setMeasureA] = useState(null)
   const [measureB, setMeasureB] = useState(null)
+
+  // Geolink: yeni konumda plan görünümünü istasyona ortala
+  useEffect(() => {
+    if (!probe || !focusToken) return
+    const midX = (minX + maxX) / 2
+    const midY = (minY + maxY) / 2
+    setPanX(probe.x - midX)
+    setPanY(probe.y - midY)
+    setZoom((z) => Math.max(z, 1.35))
+  }, [focusToken, probe, minX, maxX, minY, maxY])
 
   const roomLabels = useMemo(
     () =>
@@ -59,8 +72,8 @@ export default function MineMap({
     w: width + padX * 2,
     h: height + padY * 2,
   }
-  const cx = baseVb.x + baseVb.w / 2
-  const cy = baseVb.y + baseVb.h / 2
+  const cx = baseVb.x + baseVb.w / 2 + panX
+  const cy = baseVb.y + baseVb.h / 2 + panY
   const vbW = baseVb.w / zoom
   const vbH = baseVb.h / zoom
   const viewBox = `${cx - vbW / 2} ${cy - vbH / 2} ${vbW} ${vbH}`
@@ -123,10 +136,29 @@ export default function MineMap({
         <button
           type="button"
           className="btn-ghost map-tool-btn"
-          onClick={() => setZoom(1)}
+          onClick={() => {
+            setZoom(1)
+            setPanX(0)
+            setPanY(0)
+          }}
         >
           1:1
         </button>
+        {probe && (
+          <button
+            type="button"
+            className="btn-ghost map-tool-btn"
+            onClick={() => {
+              const midX = (minX + maxX) / 2
+              const midY = (minY + maxY) / 2
+              setPanX(probe.x - midX)
+              setPanY(probe.y - midY)
+              setZoom(1.5)
+            }}
+          >
+            İstasyona
+          </button>
+        )}
         <span className="map-zoom-label">{Math.round(zoom * 100)}%</span>
         {measureDist != null && (
           <span className="map-measure-readout">

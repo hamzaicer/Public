@@ -13,6 +13,8 @@ export default function UndergroundView({
   depth = 0,
   levelLabel,
   walkMode = false,
+  syncGen = 0,
+  active = true,
 }) {
   const mountRef = useRef(null)
   const walkRef = useRef({ fwd: 0, strafe: 0 })
@@ -414,6 +416,8 @@ export default function UndergroundView({
     const ro = new ResizeObserver(onResize)
     ro.observe(mount)
     onResize()
+    // Sekme tekrar görünür olunca boyut sıfırlanmasın
+    requestAnimationFrame(onResize)
 
     function animate(now) {
       raf = requestAnimationFrame(animate)
@@ -476,7 +480,16 @@ export default function UndergroundView({
     densityType,
     hasTomb,
     hasPortal,
+    syncGen,
   ])
+
+  useEffect(() => {
+    if (!active) return undefined
+    const id = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'))
+    })
+    return () => cancelAnimationFrame(id)
+  }, [active, syncGen])
 
   if (!probe) {
     return (
