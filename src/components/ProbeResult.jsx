@@ -15,14 +15,22 @@ export default function ProbeResult({
   live,
   depth,
   geoAnchor,
+  compact = false,
 }) {
   if (!probe) {
     return (
-      <aside className="result-panel result-empty">
+      <aside
+        className={
+          compact
+            ? 'result-panel result-empty result-compact'
+            : 'result-panel result-empty'
+        }
+      >
         <h2>Sonuç</h2>
         <p>
-          Haritadan bir nokta seçin, Google Maps koordinatı çekin veya GPS ile
-          yürüyün. Oda içi konum burada güncellenir.
+          {compact
+            ? 'Nokta seçin veya koordinat sorgulayın.'
+            : 'Haritadan bir nokta seçin, Google Maps koordinatı çekin veya GPS ile yürüyün. Oda içi konum burada güncellenir.'}
         </p>
       </aside>
     )
@@ -33,7 +41,7 @@ export default function ProbeResult({
   const roomPos = probe.roomPosition
 
   return (
-    <aside className="result-panel">
+    <aside className={compact ? 'result-panel result-compact' : 'result-panel'}>
       <h2>Sonuç</h2>
       {live && <p className="live-badge">Canlı takip</p>}
       <p className="result-status">{STATUS_COPY[probe.status]}</p>
@@ -79,29 +87,31 @@ export default function ProbeResult({
                 ? 'Kuyu bağlantısı'
                 : 'Galeri / koridor'}
           </p>
-          <svg
-            className="room-thumb"
-            viewBox={thumbViewBox(room.points)}
-            aria-hidden="true"
-          >
-            <path
-              d={room.points
-                .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`)
-                .join(' ')
-                .concat(' Z')}
-              fill="rgba(240, 180, 41, 0.25)"
-              stroke="#f0b429"
-              strokeWidth="2"
-            />
-            <circle
-              cx={probe.x}
-              cy={probe.y}
-              r="4"
-              fill="#f3ebe0"
-              stroke="#f0b429"
-              strokeWidth="2"
-            />
-          </svg>
+          {!compact && (
+            <svg
+              className="room-thumb"
+              viewBox={thumbViewBox(room.points)}
+              aria-hidden="true"
+            >
+              <path
+                d={room.points
+                  .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`)
+                  .join(' ')
+                  .concat(' Z')}
+                fill="rgba(240, 180, 41, 0.25)"
+                stroke="#f0b429"
+                strokeWidth="2"
+              />
+              <circle
+                cx={probe.x}
+                cy={probe.y}
+                r="4"
+                fill="#f3ebe0"
+                stroke="#f0b429"
+                strokeWidth="2"
+              />
+            </svg>
+          )}
         </div>
       ) : (
         <div className="result-block">
@@ -127,12 +137,13 @@ export default function ProbeResult({
                   />
                   <div>
                     <strong>
-                      {meta.label} — {dep.label}
+                      {meta.label}
+                      {compact ? '' : ` — ${dep.label}`}
                     </strong>
                     <span>
                       {dep.grade} {dep.unit} · {dep.distance.toFixed(1)} m
                     </span>
-                    <span className="muted">{dep.note}</span>
+                    {!compact && <span className="muted">{dep.note}</span>}
                   </div>
                 </li>
               )

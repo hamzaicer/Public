@@ -60,10 +60,7 @@ export default function UndergroundView({ probe, depth = 0, levelLabel }) {
     <section className="ug-panel">
       <div className="panel-head">
         <h2>Yeraltı görünümü</h2>
-        <p>
-          Koordinata göre üretilen galeri. Derinlik ve oda tipi ışığı, damar
-          parıltısını değiştirir.
-        </p>
+        <p>Koordinata göre üretilen galeri — derinlik ve damar güncellenir.</p>
       </div>
 
       <div

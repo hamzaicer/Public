@@ -1,6 +1,20 @@
-export default function Hero({ onEnter }) {
+export default function Hero({ onEnter, compact }) {
+  if (compact) {
+    return (
+      <header className="app-chrome">
+        <div className="chrome-brand">
+          <span className="brand">OYUK</span>
+          <span className="chrome-sub">0…−50 m · kaynak tespiti</span>
+        </div>
+        <button type="button" className="btn-ghost chrome-jump" onClick={onEnter}>
+          Çalışma alanına
+        </button>
+      </header>
+    )
+  }
+
   return (
-    <header className="hero">
+    <header className="hero hero-compact">
       <div className="hero-visual" aria-hidden="true">
         <div className="hero-tunnel" />
         <div className="hero-vein hero-vein-a" />
@@ -16,18 +30,14 @@ export default function Hero({ onEnter }) {
 
       <div className="hero-copy">
         <p className="brand-mark">OYUK</p>
-        <h1>0…−50 m doğru kesit, canlı konum.</h1>
+        <h1>Koordinat gir, yeraltını gör.</h1>
         <p className="lede">
-          Saha referansı, oda çizimi, kuyu bağlantısı ve hedef oda alarmı —
-          yeraltı görünümü metre ölçeğinde.
+          Plan, kesit ve galeri görünümü aynı yerde — az kaydırma, hızlı sorgu.
         </p>
         <div className="cta-row">
           <button type="button" className="btn-primary" onClick={onEnter}>
-            Haritayı aç
+            Çalışmaya başla
           </button>
-          <a className="btn-ghost" href="#harita">
-            Örnek sahaya in
-          </a>
         </div>
       </div>
     </header>

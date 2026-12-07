@@ -9,6 +9,7 @@ export default function CoordinatePanel({
   onYChange,
   onLevelChange,
   onProbe,
+  compact = false,
 }) {
   function submit(event) {
     event.preventDefault()
@@ -16,10 +17,15 @@ export default function CoordinatePanel({
   }
 
   return (
-    <form className="coord-panel" onSubmit={submit}>
+    <form
+      className={compact ? 'coord-panel coord-compact' : 'coord-panel'}
+      onSubmit={submit}
+    >
       <div className="panel-head">
-        <h2>Koordinat tespiti</h2>
-        <p>Metre cinsinden yerel grid. Kat seçip sorgulayın.</p>
+        <h2>Koordinat</h2>
+        {!compact && (
+          <p>Metre cinsinden yerel grid. Kat seçip sorgulayın.</p>
+        )}
       </div>
 
       <label className="field">

@@ -62,6 +62,43 @@ a {
   isolation: isolate;
 }
 
+.hero-compact {
+  min-height: min(72svh, 640px);
+}
+
+.app-work .hero-compact {
+  display: none;
+}
+
+.app-chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  background: #100e0c;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.chrome-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.chrome-sub {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.chrome-jump {
+  min-height: 2.2rem;
+  padding: 0.4rem 0.85rem;
+}
+
 .hero-visual {
   position: absolute;
   inset: 0;
@@ -248,6 +285,160 @@ a {
     var(--bg);
   border-top: 1px solid var(--line);
   overflow-x: clip;
+}
+
+.workbench {
+  padding-top: 1.25rem;
+}
+
+.workbench-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.workbench-title {
+  margin: 0.2rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+  font-weight: 700;
+}
+
+.legend-compact {
+  margin-bottom: 0;
+  gap: 0.55rem 0.9rem;
+  font-size: 0.8rem;
+}
+
+.status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.75rem;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.status-strip strong {
+  color: var(--ink);
+  font-weight: 600;
+  margin-right: 0.25rem;
+}
+
+.status-live {
+  color: var(--lamp);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.view-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+  overflow-x: auto;
+  padding: 0.45rem 0 0.55rem;
+  margin-bottom: 0.85rem;
+  position: sticky;
+  top: 3.1rem;
+  z-index: 20;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+
+.app-work .view-tabs {
+  top: 3.1rem;
+}
+
+.view-tab {
+  flex: 0 0 auto;
+  min-height: 2.35rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 2px;
+  font-size: 0.88rem;
+}
+
+.view-tab.active {
+  background: var(--lamp);
+  border-color: var(--lamp);
+  color: #1a1208;
+  font-weight: 600;
+}
+
+.workbench-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+
+.workbench-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  order: 2;
+}
+
+.workbench-main {
+  min-width: 0;
+  order: 1;
+}
+
+@media (min-width: 960px) {
+  .workbench-grid {
+    grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  }
+
+  .workbench-side {
+    order: 0;
+    position: sticky;
+    top: 6.8rem;
+    max-height: calc(100svh - 7.2rem);
+    overflow: auto;
+  }
+
+  .workbench-main {
+    order: 0;
+  }
+}
+
+.workbench-main > .ug-panel,
+.workbench-main > .depth-panel,
+.workbench-main > .live-panel,
+.workbench-main > .map-shell {
+  margin-bottom: 0;
+}
+
+.workbench-main .ug-panel .panel-head p,
+.workbench-main .depth-panel .panel-head p,
+.workbench-main .live-panel .panel-head p {
+  display: none;
+}
+
+.coord-compact .field {
+  margin-top: 0.65rem;
+}
+
+.coord-compact .btn-primary {
+  margin-top: 0.85rem;
+}
+
+.result-compact .result-meta {
+  grid-template-columns: 1fr;
+}
+
+.tools-in-tab {
+  margin-bottom: 0;
 }
 
 .workspace-intro {
